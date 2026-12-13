@@ -1,5 +1,12 @@
 plugins { id 'com.android.application' }
 
+// Аналитика Firebase. Файл google-services.json кладёт CI из секрета GOOGLE_SERVICES_JSON.
+// Нет файла (локальная сборка, секрет не задан) — плагин не подключается, сборка
+// проходит, а аналитика в приложении просто молчит (MainActivity это переживает).
+if (file('google-services.json').exists()) {
+    apply plugin: 'com.google.gms.google-services'
+}
+
 // Номер сборки берётся из счётчика прогонов GitHub Actions и растёт сам.
 // Локально (без CI) подставляется 1.
 def buildNumber = (System.getenv("VERSION_CODE") ?: "1") as int
@@ -52,7 +59,22 @@ android {
     }
 }
 
+configurations {
+    all {
+        // Firebase и Play-библиотеки тянут Kotlin: старые jdk7/jdk8-модули stdlib
+        // конфликтуют с новым kotlin-stdlib, поэтому исключаем их (как в Crypto Options).
+        exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'
+        exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8'
+    }
+}
+
 dependencies {
-    // Зависимостей нет: обёртке достаточно системного Activity и WebView.
-    // Так в classpath не попадает Kotlin и не возникает конфликта stdlib-jdk7/jdk8.
+    // Аналитика: какие экраны открывают, сколько тренировок доводят до конца.
+    implementation platform('com.google.firebase:firebase-bom:33.7.0')
+    implementation 'com.google.firebase:firebase-analytics'
+    // Окно оценки Google Play прямо в приложении (после 3-й завершённой тренировки).
+    implementation 'com.google.android.play:review:2.0.2'
+    // Play Console помечает старую androidx.fragment, которую тянут библиотеки Google;
+    // явная зависимость поднимает версию.
+    implementation 'androidx.fragment:fragment:1.8.9'
 }

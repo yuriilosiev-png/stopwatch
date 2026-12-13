@@ -34,6 +34,13 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.io.OutputStream;
+import java.util.Iterator;
+
+import org.json.JSONObject;
+
+import com.google.android.play.core.review.ReviewManager;
+import com.google.android.play.core.review.ReviewManagerFactory;
+import com.google.firebase.analytics.FirebaseAnalytics;
 
 /**
  * Оболочка WebView. Интерфейс живёт на GitHub Pages и обновляется без пересборки APK;
@@ -50,6 +57,8 @@ public class MainActivity extends Activity {
     private static final int PICK_SOUND = 9100;
 
     private WebView web;
+    /** Аналитика Firebase; null, если сборка без google-services.json. */
+    private FirebaseAnalytics analytics;
     /** Слот пользовательского звука, для которого сейчас открыт выбор файла. */
     private String pendingSlot = null;
 
@@ -69,6 +78,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        try { analytics = FirebaseAnalytics.getInstance(this); } catch (Throwable t) { analytics = null; }
 
         web = new WebView(this);
         setContentView(web);
@@ -314,6 +324,43 @@ public class MainActivity extends Activity {
     }
 
     /** Страница приложения в Play; без Play — та же страница в браузере. */
+    /** Событие аналитики со страницы. Имена и ключи — только латиница a-z, цифры, «_». */
+    void logAnalytics(String name, String json) {
+        if (analytics == null || name == null || !name.matches("[a-z][a-z0-9_]{0,39}")) return;
+        Bundle b = new Bundle();
+        try {
+            JSONObject o = new JSONObject(json == null || json.isEmpty() ? "{}" : json);
+            Iterator<String> it = o.keys();
+            int n = 0;
+            while (it.hasNext() && n < 25) {
+                String k = it.next();
+                if (!k.matches("[a-z][a-z0-9_]{0,39}")) continue;
+                Object v = o.opt(k);
+                if (v instanceof Integer || v instanceof Long) b.putLong(k, ((Number) v).longValue());
+                else if (v instanceof Number) b.putDouble(k, ((Number) v).doubleValue());
+                else if (v instanceof Boolean) b.putLong(k, ((Boolean) v) ? 1 : 0);
+                else if (v != null && v != JSONObject.NULL) {
+                    String str = String.valueOf(v);
+                    b.putString(k, str.length() > 100 ? str.substring(0, 100) : str);
+                }
+                n++;
+            }
+        } catch (Exception ignored) { }
+        try { analytics.logEvent(name, b); } catch (Throwable ignored) { }
+    }
+
+    /** Окно оценки Google Play поверх приложения. Покажет ли его Play — решает Play. */
+    void launchReview() {
+        try {
+            final ReviewManager manager = ReviewManagerFactory.create(this);
+            manager.requestReviewFlow().addOnCompleteListener(task -> {
+                if (!task.isSuccessful() || isFinishing()) return;
+                try { manager.launchReviewFlow(MainActivity.this, task.getResult()); }
+                catch (Exception ignored) { }
+            });
+        } catch (Throwable ignored) { }
+    }
+
     void doOpenStore() {
         final String id = getPackageName();
         try {
@@ -419,7 +466,19 @@ public class MainActivity extends Activity {
 
         /** Версия моста: страница может проверить, что умеет установленный APK. */
         @JavascriptInterface
-        public int bridgeVersion() { return 6; }
+        public int bridgeVersion() { return 7; }
+
+        /** Событие аналитики: имя и параметры JSON (мост 7+). */
+        @JavascriptInterface
+        public void logEvent(String name, String paramsJson) {
+            activity.runOnUiThread(() -> activity.logAnalytics(name, paramsJson));
+        }
+
+        /** Окно оценки Google Play внутри приложения (мост 7+). */
+        @JavascriptInterface
+        public void requestReview() {
+            activity.runOnUiThread(() -> activity.launchReview());
+        }
 
         /** Передать расписание раундов нативной части: она доиграет его при спящем экране. */
         @JavascriptInterface

@@ -1,3 +1,5 @@
 plugins {
     id 'com.android.application' version '8.9.1' apply false
+    // Firebase: подключается в app/build.gradle, только если есть google-services.json
+    id 'com.google.gms.google-services' version '4.4.2' apply false
 }

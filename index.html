@@ -1551,7 +1551,10 @@
     for (let i = 0; i < tabEls.length; i++) if (tabEls[i].classList.contains('active')) return i;
     return 0;
   }
-  tabEls.forEach((t, i) => t.addEventListener('click', () => showTab(i)));
+  tabEls.forEach((t, i) => t.addEventListener('click', () => {
+    showTab(i);
+    track('tab_open', { tab: tabEls[i].dataset.screen });
+  }));
 
   /* Стартовый экран. Новым пользователям открываем «Раунды» — под них названо
      приложение. Тем, кто уже пользовался, оставляем прежний вход в секундомер:
@@ -1665,6 +1668,7 @@
   }
 
   function swStart() {
+    track('stopwatch_start');
     swRunning = true; startTime = Date.now();
     cancelAnimationFrame(rafId);
     rafId = requestAnimationFrame(tick);
@@ -1879,6 +1883,7 @@
   document.querySelectorAll('[data-cs-pick]').forEach(b => {
     b.addEventListener('click', () => {
       try { window.Android.pickSound(b.dataset.csPick); } catch (e) {}
+      track('sound_pick', { slot: String(b.dataset.csPick) });
     });
   });
   document.querySelectorAll('[data-cs-play]').forEach(b => {
@@ -2042,6 +2047,8 @@
     rCount.textContent = '00:00';
     rNext.textContent = t('t.finished');
     ringFill.style.strokeDashoffset = String(RING_LEN);
+    track('workout_complete', { phases: phases.length, cycles: tTotalCycles });
+    reviewAfterWorkout();
     // через 2 сек вернуть к настройке
     setTimeout(stopTimer, 2500);
   }
@@ -2065,6 +2072,7 @@
     }
     // без нативной части единственная защита — не давать экрану уснуть
     if (!tNative) { keepAwake(true); wakeAcquire(); }
+    track('workout_start', { phases: phases.length, cycles: tTotalCycles, warn: tWarn ? 1 : 0 });
 
     startPhase();
     tInterval = setInterval(timerTick, 1000);
@@ -2543,6 +2551,7 @@
     cdSave();
 
     Native.call('startCountdown', String(CD.target), CD.name || t('cd.noName'), CD.shade, CD.sound);
+    track('countdown_start', { kind: pickedDate ? 'date' : 'timer', shade: CD.shade ? 1 : 0 });
     wakeAcquire();
     cdShowRun(true);
     cdRender();
@@ -2733,7 +2742,45 @@
     });
   }
 
-  /* ============ ПРОСЬБА ОЦЕНИТЬ В GOOGLE PLAY ============
+  /* ============ АНАЛИТИКА ============
+     События уходят в Firebase через мост (APK с мостом 7+). В браузере и на
+     старых APK вызов просто ничего не делает. Только факты действий —
+     никаких названий событий, имён и прочего, что вводит человек. */
+  function track(name, params) {
+    try {
+      if (window.Android && typeof window.Android.logEvent === 'function') {
+        window.Android.logEvent(name, JSON.stringify(params || {}));
+      }
+    } catch (e) {}
+  }
+
+  /* ============ ОКНО ОЦЕНКИ GOOGLE PLAY ПОСЛЕ ТРЕНИРОВОК ============
+     Новый APK (мост 7+): после 3-й завершённой тренировки просим Play показать
+     своё окно оценки, дальше не чаще раза в 30 дней. Решает, показать ли его,
+     сам Play. Ничего не обещаем и не спрашиваем «нравится ли» — правила Play. */
+  const WK_KEY = 'sw.workouts';
+  const WK_FIRST = 3;
+  const WK_GAP = 30 * 24 * 3600 * 1000;
+
+  function reviewCanNative() {
+    try { return !!(window.Android && typeof window.Android.requestReview === 'function'); }
+    catch (e) { return false; }
+  }
+  function reviewAfterWorkout() {
+    let w = { done: 0, asked: 0 };
+    try { w = Object.assign(w, JSON.parse(localStorage.getItem(WK_KEY) || 'null') || {}); } catch (e) {}
+    w.done++;
+    const now = Date.now();
+    const due = reviewCanNative() && w.done >= WK_FIRST && (!w.asked || now - w.asked > WK_GAP);
+    if (due) w.asked = now;
+    try { localStorage.setItem(WK_KEY, JSON.stringify(w)); } catch (e) {}
+    if (!due) return;
+    track('review_prompt', { workouts: w.done });
+    // после возврата к настройке, чтобы окно не легло на табло «Готово»
+    setTimeout(() => { try { window.Android.requestReview(); } catch (e) {} }, 3000);
+  }
+
+  /* ============ ПРОСЬБА ОЦЕНИТЬ В GOOGLE PLAY (старые APK) ============
      Открытие засчитывается не чаще раза в полчаса, иначе переключение
      туда-сюда накрутило бы счётчик за минуту. Спрашиваем дважды: на 3-м
      и на 10-м открытии, после второго раза больше не возвращаемся.
@@ -2779,6 +2826,7 @@
 
   function rateCountOpen() {
     if (!rateCanOpenStore()) return;
+    if (reviewCanNative()) return;   // новый APK: окно Play после тренировок, не по открытиям
     const r = rateLoad();
     if (r.done) return;
     const now = Date.now();
