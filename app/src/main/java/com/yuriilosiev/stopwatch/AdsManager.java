@@ -206,7 +206,8 @@ final class AdsManager {
     boolean showInterstitial() {
         long now = System.currentTimeMillis();
         if (inter == null) { loadInterstitial(); return false; }
-        if (now - prefs().getLong(K_LAST_INTER, 0) < MIN_INTER_GAP_MS) return false;
+        long gap = isTestMode() ? 60_000L : MIN_INTER_GAP_MS;
+        if (now - prefs().getLong(K_LAST_INTER, 0) < gap) return false;
         final InterstitialAd ad = inter;
         inter = null;
         try {

@@ -2967,6 +2967,10 @@
     } catch (e) { return false; }
   }
 
+  // в тестовом режиме (debug-сборка или 7 нажатий на логотип) интервалы короткие,
+  // чтобы всё проверить за пару минут: запуск — каждые 10 с, межстраничная — раз в минуту
+  function adTest() { try { return adsBridge() && !!window.Android.adTestMode(); } catch (e) { return false; } }
+
   function adLaunches() {
     let v = { n: 0, last: 0 };
     try { v = Object.assign(v, JSON.parse(localStorage.getItem(AD_LAUNCH_KEY) || 'null') || {}); } catch (e) {}
@@ -2975,7 +2979,7 @@
   // запуск засчитывается не чаще раза в полчаса, как и в просьбе оценить
   function adCountLaunch() {
     const v = adLaunches(), now = Date.now();
-    if (now - v.last < 30 * 60 * 1000) return;
+    if (now - v.last < (adTest() ? 10 * 1000 : 30 * 60 * 1000)) return;
     v.n++; v.last = now;
     try { localStorage.setItem(AD_LAUNCH_KEY, JSON.stringify(v)); } catch (e) {}
   }
@@ -2991,7 +2995,7 @@
     const now = Date.now();
     let last = 0;
     try { last = parseInt(localStorage.getItem(AD_INTER_KEY) || '0', 10) || 0; } catch (e) {}
-    if (now - last < AD_INTER_GAP) return;
+    if (now - last < (adTest() ? 60 * 1000 : AD_INTER_GAP)) return;
     let shown = false;
     try { shown = window.Android.showInterstitial(); } catch (e) {}
     if (shown) {
