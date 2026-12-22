@@ -77,4 +77,8 @@ dependencies {
     // Play Console помечает старую androidx.fragment, которую тянут библиотеки Google;
     // явная зависимость поднимает версию.
     implementation 'androidx.fragment:fragment:1.8.9'
+    // Реклама AdMob: баннер, межстраничная после тренировки, ролик за свои звуки.
+    implementation 'com.google.android.gms:play-services-ads:25.4.0'
+    // Окно согласия на рекламу для ЕЭЗ и Великобритании (GDPR).
+    implementation 'com.google.android.ump:user-messaging-platform:3.2.0'
 }

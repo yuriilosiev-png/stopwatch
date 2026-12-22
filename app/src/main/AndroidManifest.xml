@@ -20,9 +20,9 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
-    <!-- Аналитике рекламный идентификатор не нужен: убираем разрешение,
-         которое библиотека Firebase добавила бы сама -->
-    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
+    <!-- Рекламный идентификатор нужен рекламе AdMob (с версии с рекламой, дек. 2026).
+         Разрешение добавляет сама библиотека рекламы; аналитика Firebase его по-прежнему
+         не использует (см. meta-data ниже). -->
 
     <!-- Android 11+: без этого система не показывает чужие приложения в выборе файла -->
     <queries>
@@ -48,6 +48,18 @@
         android:supportsRtl="false"
         android:theme="@style/AppTheme"
         tools:targetApi="34">
+
+        <!-- Приложение в AdMob -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-2562509867634835~4768458867" />
+        <!-- SDK рекламы запускаем сами, после окна согласия -->
+        <meta-data
+            android:name="com.google.android.gms.ads.flag.OPTIMIZE_INITIALIZATION"
+            android:value="true" />
+        <meta-data
+            android:name="com.google.android.gms.ads.flag.OPTIMIZE_AD_LOADING"
+            android:value="true" />
 
         <!-- Firebase Analytics без рекламного ID и без персонализации рекламы -->
         <meta-data android:name="google_analytics_adid_collection_enabled" android:value="false" />

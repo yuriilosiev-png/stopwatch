@@ -27,6 +27,8 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -57,6 +59,10 @@ public class MainActivity extends Activity {
     private static final int PICK_SOUND = 9100;
 
     private WebView web;
+    /** Реклама AdMob (мост 8+): баннер под страницей, межстраничная, за вознаграждение. */
+    private AdsManager ads;
+    /** Файл, пришедший через «Поделиться», пока свои звуки ещё не открыты. */
+    private Uri pendingShare = null;
     /** Аналитика Firebase; null, если сборка без google-services.json. */
     private FirebaseAnalytics analytics;
     /** Слот пользовательского звука, для которого сейчас открыт выбор файла. */
@@ -81,7 +87,32 @@ public class MainActivity extends Activity {
         try { analytics = FirebaseAnalytics.getInstance(this); } catch (Throwable t) { analytics = null; }
 
         web = new WebView(this);
-        setContentView(web);
+        // Страница сверху, место под баннер — снизу. Пока баннер скрыт, страница занимает
+        // весь экран, как и раньше.
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(0xFF0A0A0F);
+        root.addView(web, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        FrameLayout bannerBox = new FrameLayout(this);
+        bannerBox.setVisibility(android.view.View.GONE);
+        // Баннер не должен уходить под системную панель навигации.
+        bannerBox.setOnApplyWindowInsetsListener((v, insets) -> {
+            int bottom = 0;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                bottom = insets.getInsets(android.view.WindowInsets.Type.systemBars()).bottom;
+            } else {
+                bottom = insets.getSystemWindowInsetBottom();
+            }
+            v.setPadding(0, 0, 0, bottom);
+            return insets;
+        });
+        root.addView(bannerBox, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        setContentView(root);
+        ads = new AdsManager(this, bannerBox, script -> {
+            if (web != null) web.post(() -> web.evaluateJavascript(script, null));
+        });
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -157,6 +188,7 @@ public class MainActivity extends Activity {
         SoundPlayer.init(this);
 
         requestNotificationPermission();
+        ads.start();
         handleShared(getIntent());
     }
 
@@ -182,6 +214,19 @@ public class MainActivity extends Activity {
 
         intent.setAction(null);   // иначе диалог всплывёт снова при возврате в приложение
 
+        // Свои звуки открываются роликом: сначала страница предложит его посмотреть,
+        // а файл подождёт и сохранится сразу после открытия.
+        if (ads != null && !ads.customSoundsUnlocked()) {
+            pendingShare = uri;
+            if (web != null) web.post(() -> web.evaluateJavascript(
+                    "window.requireCustomSoundUnlock && window.requireCustomSoundUnlock();", null));
+            return;
+        }
+        askSlotFor(uri);
+    }
+
+    /** Спросить, в какой слот положить файл, и сохранить его. */
+    private void askSlotFor(Uri uri) {
         final Uri src = uri;
         final String name = displayName(src);
         String[] slots = {
@@ -430,6 +475,32 @@ public class MainActivity extends Activity {
         return "Свой звук";
     }
 
+    /** Свои звуки только что открылись: сохранить файл, присланный через «Поделиться». */
+    void resumePendingShare() {
+        if (pendingShare == null) return;
+        Uri u = pendingShare;
+        pendingShare = null;
+        askSlotFor(u);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (ads != null) ads.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (ads != null) ads.onResume();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (ads != null) ads.onDestroy();
+        super.onDestroy();
+    }
+
     @Override
     public void onBackPressed() {
         moveTaskToBack(true);   // не убиваем процесс — отсчёт продолжает жить
@@ -466,13 +537,83 @@ public class MainActivity extends Activity {
 
         /** Версия моста: страница может проверить, что умеет установленный APK. */
         @JavascriptInterface
-        public int bridgeVersion() { return 7; }
+        public int bridgeVersion() { return 8; }
 
         /** Событие аналитики: имя и параметры JSON (мост 7+). */
         @JavascriptInterface
         public void logEvent(String name, String paramsJson) {
             activity.runOnUiThread(() -> activity.logAnalytics(name, paramsJson));
         }
+
+        /* ---------- Реклама AdMob (мост 8+) ---------- */
+
+        /** SDK запущен и показ рекламы разрешён (согласие получено или не требуется). */
+        @JavascriptInterface
+        public boolean adsReady() { return activity.ads != null && activity.ads.isReady(); }
+
+        /** Баннер внизу: страница прячет его на время тренировки. */
+        @JavascriptInterface
+        public void setBanner(final boolean show) {
+            activity.runOnUiThread(() -> { if (activity.ads != null) activity.ads.setBanner(show); });
+        }
+
+        /** Межстраничная реклама после тренировки; true — показана. */
+        @JavascriptInterface
+        public boolean showInterstitial() {
+            final boolean[] shown = { false };
+            final java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+            activity.runOnUiThread(() -> {
+                try { shown[0] = activity.ads != null && activity.ads.showInterstitial(); }
+                finally { done.countDown(); }
+            });
+            try { done.await(2, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
+            return shown[0];
+        }
+
+        /** Ролик за награду; итог придёт в window.onAdReward / onAdRewardClosed / onAdRewardFailed. */
+        @JavascriptInterface
+        public void showRewarded(final String tag) {
+            activity.runOnUiThread(() -> {
+                if (activity.ads != null) activity.ads.showRewarded(tag);
+                else activity.web.evaluateJavascript("window.onAdRewardFailed && window.onAdRewardFailed('" + tag + "');", null);
+            });
+        }
+
+        @JavascriptInterface
+        public boolean customSoundsUnlocked() {
+            return activity.ads == null || activity.ads.customSoundsUnlocked();
+        }
+
+        /** Открыть свои звуки без ролика — когда ролика нет (нет сети или показов). */
+        @JavascriptInterface
+        public void unlockCustomSounds() {
+            activity.runOnUiThread(() -> {
+                if (activity.ads != null) activity.ads.unlockCustomSounds();
+                activity.resumePendingShare();
+            });
+        }
+
+        /** После награды страница зовёт это, чтобы сохранить ждущий файл из «Поделиться». */
+        @JavascriptInterface
+        public void customSoundsOpened() {
+            activity.runOnUiThread(activity::resumePendingShare);
+        }
+
+        /** Для пользователей из ЕЭЗ и Великобритании — кнопка смены согласия на рекламу. */
+        @JavascriptInterface
+        public boolean adPrivacyRequired() { return activity.ads != null && activity.ads.privacyOptionsRequired(); }
+
+        @JavascriptInterface
+        public void showAdPrivacy() {
+            activity.runOnUiThread(() -> { if (activity.ads != null) activity.ads.showPrivacyOptions(); });
+        }
+
+        /** Тестовая реклама на своих телефонах (вступает в силу после перезапуска). */
+        @JavascriptInterface
+        public boolean adTestMode() { return activity.ads != null && activity.ads.isTestMode(); }
+
+        @JavascriptInterface
+        public void setAdTestMode(boolean on) { if (activity.ads != null) activity.ads.setTestMode(on); }
 
         /** Окно оценки Google Play внутри приложения (мост 7+). */
         @JavascriptInterface

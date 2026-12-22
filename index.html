@@ -593,6 +593,13 @@
     font-size: 13px; font-weight: 700; cursor: pointer; margin-left: 4px;
   }
 
+  .ad-text { font-size: 15px; line-height: 1.45; color: var(--muted); text-align: center; }
+  .ad-toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60;
+    background: #16161d; border: 1px solid var(--border); color: var(--fg);
+    border-radius: 14px; padding: 12px 16px; font-size: 14px; max-width: 86%; text-align: center;
+  }
+
   .hidden { display: none !important; }
 </style>
 </head>
@@ -841,8 +848,23 @@
       <div class="modal-btns">
         <button type="button" id="langClose" class="primary" data-i18n="btn.cancel">Отмена</button>
       </div>
+      <button type="button" class="clear-btn hidden" id="adPrivacyBtn" data-i18n="ad.privacy">Реклама и конфиденциальность</button>
     </div>
   </div>
+
+  <!-- Свои звуки за короткое видео (реклама за вознаграждение, мост 8+) -->
+  <div class="modal hidden" id="adUnlockModal">
+    <div class="modal-card">
+      <div class="modal-title" data-i18n="ad.unlockTitle">Свои звуки</div>
+      <div class="ad-text" data-i18n="ad.unlockText">Посмотрите короткое видео — и свои звуки откроются навсегда.</div>
+      <div class="modal-btns">
+        <button type="button" id="adUnlockCancel" data-i18n="btn.cancel">Отмена</button>
+        <button type="button" id="adUnlockGo" class="primary" data-i18n="ad.watch">Смотреть</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="ad-toast hidden" id="adToast"></div>
 
   <!-- Баннер обновления -->
   <div class="update-banner hidden" id="updateBanner">
@@ -876,6 +898,15 @@
       'cd.pickDate': 'Выбрать дату события',
       'cd.clear': 'Сбросить',
       'btn.cancel': 'Отмена', 'btn.done': 'Готово',
+      'ad.unlockTitle': 'Свои звуки',
+      'ad.unlockText': 'Посмотрите короткое видео — и свои звуки откроются навсегда.',
+      'ad.watch': 'Смотреть',
+      'ad.loading': 'Загрузка…',
+      'ad.unlocked': 'Свои звуки открыты',
+      'ad.closedEarly': 'Чтобы открыть звуки, досмотрите видео до конца',
+      'ad.privacy': 'Реклама и конфиденциальность',
+      'ad.testOn': 'Тестовая реклама включена — перезапустите приложение',
+      'ad.testOff': 'Тестовая реклама выключена — перезапустите приложение',
       'un.s': 'секунды', 'un.mi': 'минуты', 'un.h': 'часы',
       'un.d': 'дни', 'un.w': 'недели', 'un.mo': 'месяцы', 'un.y': 'годы',
       'ask.s': 'Сколько секунд?', 'ask.mi': 'Сколько минут?', 'ask.h': 'Сколько часов?',
@@ -943,6 +974,15 @@
       'cd.pickDate': 'Pick an event date',
       'cd.clear': 'Clear',
       'btn.cancel': 'Cancel', 'btn.done': 'Done',
+      'ad.unlockTitle': 'Custom sounds',
+      'ad.unlockText': 'Watch a short video to unlock custom sounds forever.',
+      'ad.watch': 'Watch',
+      'ad.loading': 'Loading…',
+      'ad.unlocked': 'Custom sounds unlocked',
+      'ad.closedEarly': 'Watch the video to the end to unlock the sounds',
+      'ad.privacy': 'Ads & privacy',
+      'ad.testOn': 'Test ads on — restart the app',
+      'ad.testOff': 'Test ads off — restart the app',
       'un.s': 'seconds', 'un.mi': 'minutes', 'un.h': 'hours',
       'un.d': 'days', 'un.w': 'weeks', 'un.mo': 'months', 'un.y': 'years',
       'ask.s': 'How many seconds?', 'ask.mi': 'How many minutes?', 'ask.h': 'How many hours?',
@@ -1016,6 +1056,15 @@
       'cd.pickDate': 'Elegir la fecha del evento',
       'cd.clear': 'Borrar',
       'btn.cancel': 'Cancelar',
+      'ad.unlockTitle': 'Sonidos propios',
+      'ad.unlockText': 'Mira un vídeo corto y los sonidos propios se desbloquearán para siempre.',
+      'ad.watch': 'Ver',
+      'ad.loading': 'Cargando…',
+      'ad.unlocked': 'Sonidos propios desbloqueados',
+      'ad.closedEarly': 'Mira el vídeo hasta el final para desbloquear los sonidos',
+      'ad.privacy': 'Anuncios y privacidad',
+      'ad.testOn': 'Anuncios de prueba activados: reinicia la app',
+      'ad.testOff': 'Anuncios de prueba desactivados: reinicia la app',
       'btn.done': 'Listo',
       'un.s': 'segundos',
       'un.mi': 'minutos',
@@ -1117,6 +1166,15 @@
       'cd.pickDate': 'Escolher a data do evento',
       'cd.clear': 'Limpar',
       'btn.cancel': 'Cancelar',
+      'ad.unlockTitle': 'Sons próprios',
+      'ad.unlockText': 'Assista a um vídeo curto e os sons próprios serão liberados para sempre.',
+      'ad.watch': 'Assistir',
+      'ad.loading': 'Carregando…',
+      'ad.unlocked': 'Sons próprios liberados',
+      'ad.closedEarly': 'Assista ao vídeo até o fim para liberar os sons',
+      'ad.privacy': 'Anúncios e privacidade',
+      'ad.testOn': 'Anúncios de teste ativados — reinicie o app',
+      'ad.testOff': 'Anúncios de teste desativados — reinicie o app',
       'btn.done': 'Pronto',
       'un.s': 'segundos',
       'un.mi': 'minutos',
@@ -1218,6 +1276,15 @@
       'cd.pickDate': 'Datum des Ereignisses wählen',
       'cd.clear': 'Löschen',
       'btn.cancel': 'Abbrechen',
+      'ad.unlockTitle': 'Eigene Töne',
+      'ad.unlockText': 'Sieh dir ein kurzes Video an, um eigene Töne dauerhaft freizuschalten.',
+      'ad.watch': 'Ansehen',
+      'ad.loading': 'Wird geladen…',
+      'ad.unlocked': 'Eigene Töne freigeschaltet',
+      'ad.closedEarly': 'Sieh dir das Video bis zum Ende an, um die Töne freizuschalten',
+      'ad.privacy': 'Werbung & Datenschutz',
+      'ad.testOn': 'Testanzeigen an – App neu starten',
+      'ad.testOff': 'Testanzeigen aus – App neu starten',
       'btn.done': 'Fertig',
       'un.s': 'Sekunden',
       'un.mi': 'Minuten',
@@ -1319,6 +1386,15 @@
       'cd.pickDate': 'მოვლენის თარიღის არჩევა',
       'cd.clear': 'გასუფთავება',
       'btn.cancel': 'გაუქმება',
+      'ad.unlockTitle': 'საკუთარი ხმები',
+      'ad.unlockText': 'უყურეთ მოკლე ვიდეოს და საკუთარი ხმები სამუდამოდ გაიხსნება.',
+      'ad.watch': 'ყურება',
+      'ad.loading': 'იტვირთება…',
+      'ad.unlocked': 'საკუთარი ხმები გაიხსნა',
+      'ad.closedEarly': 'ხმების გასახსნელად ვიდეოს ბოლომდე უყურეთ',
+      'ad.privacy': 'რეკლამა და კონფიდენციალურობა',
+      'ad.testOn': 'სატესტო რეკლამა ჩართულია — გადატვირთეთ აპი',
+      'ad.testOff': 'სატესტო რეკლამა გამორთულია — გადატვირთეთ აპი',
       'btn.done': 'მზადაა',
       'un.s': 'წამი',
       'un.mi': 'წუთი',
@@ -1882,8 +1958,11 @@
      пустой и «Выбрать» ни на что не отвечает. */
   document.querySelectorAll('[data-cs-pick]').forEach(b => {
     b.addEventListener('click', () => {
-      try { window.Android.pickSound(b.dataset.csPick); } catch (e) {}
-      track('sound_pick', { slot: String(b.dataset.csPick) });
+      const slot = b.dataset.csPick;
+      // мост 8+: свои звуки открываются один раз коротким видео
+      if (adsBridge() && !customUnlocked()) { askUnlockSounds(slot); return; }
+      try { window.Android.pickSound(slot); } catch (e) {}
+      track('sound_pick', { slot: String(slot) });
     });
   });
   document.querySelectorAll('[data-cs-play]').forEach(b => {
@@ -2048,9 +2127,9 @@
     rNext.textContent = t('t.finished');
     ringFill.style.strokeDashoffset = String(RING_LEN);
     track('workout_complete', { phases: phases.length, cycles: tTotalCycles });
-    reviewAfterWorkout();
-    // через 2 сек вернуть к настройке
-    setTimeout(stopTimer, 2500);
+    const reviewDue = reviewAfterWorkout();
+    // через 2 сек вернуть к настройке; там же — реклама, если окно оценки не просили
+    setTimeout(() => { stopTimer(); if (!reviewDue) adAfterWorkout(); }, 2500);
   }
 
   function startTimer() {
@@ -2073,6 +2152,7 @@
     // без нативной части единственная защита — не давать экрану уснуть
     if (!tNative) { keepAwake(true); wakeAcquire(); }
     track('workout_start', { phases: phases.length, cycles: tTotalCycles, warn: tWarn ? 1 : 0 });
+    adBanner(false);         // во время тренировки рекламы нет
 
     startPhase();
     tInterval = setInterval(timerTick, 1000);
@@ -2084,6 +2164,7 @@
     keepAwake(false); wakeRelease();
     runBtns.classList.add('hidden'); setupBtns.classList.remove('hidden');
     showIdle();
+    adBanner(true);
   }
   showIdle();
 
@@ -2774,10 +2855,11 @@
     const due = reviewCanNative() && w.done >= WK_FIRST && (!w.asked || now - w.asked > WK_GAP);
     if (due) w.asked = now;
     try { localStorage.setItem(WK_KEY, JSON.stringify(w)); } catch (e) {}
-    if (!due) return;
+    if (!due) return false;
     track('review_prompt', { workouts: w.done });
     // после возврата к настройке, чтобы окно не легло на табло «Готово»
     setTimeout(() => { try { window.Android.requestReview(); } catch (e) {} }, 3000);
+    return true;
   }
 
   /* ============ ПРОСЬБА ОЦЕНИТЬ В GOOGLE PLAY (старые APK) ============
@@ -2865,6 +2947,158 @@
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) rateCountOpen();
   });
+
+
+  /* ============ РЕКЛАМА ADMOB (мост 8+) ============
+     Решение 22.12.2026. Баннер — внизу, вне тренировки, со 2-го запуска.
+     Межстраничная — только после завершённой тренировки, с 3-го запуска и не чаще
+     раза в 15 минут (нативная часть проверяет время ещё раз). Не в тот раз, когда
+     просим оценку. Свои звуки открываются одним роликом навсегда; у кого свой звук
+     уже стоял — открыты сразу. Нет ролика (сеть, показы, согласие) — открываем бесплатно:
+     человек не виноват, что рекламы нет. На старых APK и в браузере рекламы нет. */
+  const AD_LAUNCH_KEY = 'sw.adLaunch';
+  const AD_INTER_KEY = 'sw.adInter';
+  const AD_INTER_GAP = 15 * 60 * 1000;
+
+  function adsBridge() {
+    try {
+      return !!(window.Android && typeof window.Android.bridgeVersion === 'function'
+                && parseInt(window.Android.bridgeVersion(), 10) >= 8);
+    } catch (e) { return false; }
+  }
+
+  function adLaunches() {
+    let v = { n: 0, last: 0 };
+    try { v = Object.assign(v, JSON.parse(localStorage.getItem(AD_LAUNCH_KEY) || 'null') || {}); } catch (e) {}
+    return v;
+  }
+  // запуск засчитывается не чаще раза в полчаса, как и в просьбе оценить
+  function adCountLaunch() {
+    const v = adLaunches(), now = Date.now();
+    if (now - v.last < 30 * 60 * 1000) return;
+    v.n++; v.last = now;
+    try { localStorage.setItem(AD_LAUNCH_KEY, JSON.stringify(v)); } catch (e) {}
+  }
+
+  function adBanner(show) {
+    if (!adsBridge()) return;
+    const want = show && adLaunches().n >= 2 && !tInterval;
+    try { window.Android.setBanner(!!want); } catch (e) {}
+  }
+
+  function adAfterWorkout() {
+    if (!adsBridge() || adLaunches().n < 3) return;
+    const now = Date.now();
+    let last = 0;
+    try { last = parseInt(localStorage.getItem(AD_INTER_KEY) || '0', 10) || 0; } catch (e) {}
+    if (now - last < AD_INTER_GAP) return;
+    let shown = false;
+    try { shown = window.Android.showInterstitial(); } catch (e) {}
+    if (shown) {
+      try { localStorage.setItem(AD_INTER_KEY, String(now)); } catch (e) {}
+      track('ad_interstitial', {});
+    }
+  }
+
+  function customUnlocked() {
+    try { return !!window.Android.customSoundsUnlocked(); } catch (e) { return true; }
+  }
+
+  let adToastTimer = null;
+  function adToast(text) {
+    const el = document.getElementById('adToast');
+    el.textContent = text;
+    el.classList.remove('hidden');
+    clearTimeout(adToastTimer);
+    adToastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+  }
+
+  // слот, который человек хотел заполнить, пока звуки были закрыты
+  let adPendingSlot = null;
+  const adModal = document.getElementById('adUnlockModal');
+  const adGo = document.getElementById('adUnlockGo');
+
+  function askUnlockSounds(slot) {
+    adPendingSlot = slot || null;
+    adGo.disabled = false;
+    adGo.textContent = t('ad.watch');
+    adModal.classList.remove('hidden');
+    track('ad_unlock_offer', { from: slot ? 'pick' : 'share' });
+  }
+  // нативная часть зовёт это, когда звук прислали через «Поделиться»
+  window.requireCustomSoundUnlock = function () { askUnlockSounds(null); };
+
+  function soundsOpened(viaAd) {
+    adModal.classList.add('hidden');
+    adToast(t('ad.unlocked'));
+    track('ad_unlock_done', { via: viaAd ? 'ad' : 'free' });
+    const slot = adPendingSlot;
+    adPendingSlot = null;
+    if (slot) { try { window.Android.pickSound(slot); } catch (e) {} }
+  }
+
+  adGo.addEventListener('click', () => {
+    adGo.disabled = true;
+    adGo.textContent = t('ad.loading');
+    try { window.Android.showRewarded('custom_sounds'); }
+    catch (e) { window.onAdRewardFailed('custom_sounds'); }
+  });
+  document.getElementById('adUnlockCancel').addEventListener('click', () => {
+    adModal.classList.add('hidden');
+    adPendingSlot = null;
+  });
+
+  window.onAdReward = function (tag) {
+    if (tag !== 'custom_sounds') return;
+    try { window.Android.customSoundsOpened(); } catch (e) {}
+    soundsOpened(true);
+  };
+  window.onAdRewardClosed = function (tag) {
+    if (tag !== 'custom_sounds') return;
+    adGo.disabled = false;
+    adGo.textContent = t('ad.watch');
+    adToast(t('ad.closedEarly'));
+  };
+  window.onAdRewardFailed = function (tag) {
+    if (tag !== 'custom_sounds') return;
+    try { window.Android.unlockCustomSounds(); } catch (e) {}
+    soundsOpened(false);
+  };
+
+  // смена согласия на рекламу — только тем, кому она положена (ЕЭЗ, Великобритания)
+  (function () {
+    const btn = document.getElementById('adPrivacyBtn');
+    function refresh() {
+      let need = false;
+      try { need = adsBridge() && !!window.Android.adPrivacyRequired(); } catch (e) {}
+      btn.classList.toggle('hidden', !need);
+    }
+    document.getElementById('langBtn').addEventListener('click', refresh);
+    btn.addEventListener('click', () => {
+      document.getElementById('langModal').classList.add('hidden');
+      try { window.Android.showAdPrivacy(); } catch (e) {}
+    });
+  })();
+
+  // тестовая реклама для своих телефонов: 7 нажатий на логотип за 4 секунды
+  (function () {
+    let taps = [];
+    document.querySelector('.brand').addEventListener('click', () => {
+      if (!adsBridge()) return;
+      const now = Date.now();
+      taps = taps.filter(x => now - x < 4000);
+      taps.push(now);
+      if (taps.length < 7) return;
+      taps = [];
+      let on = false;
+      try { on = !window.Android.adTestMode(); window.Android.setAdTestMode(on); } catch (e) { return; }
+      adToast(t(on ? 'ad.testOn' : 'ad.testOff'));
+    });
+  })();
+
+  adCountLaunch();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) adCountLaunch(); });
+  adBanner(true);
 
   /* Баннер «Доступно обновление».
      Страница обновляется сама (HTML берётся из сети), а оболочка приложения —
