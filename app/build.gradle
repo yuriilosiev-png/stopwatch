@@ -48,6 +48,9 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         debug {
+            // Тестовый APK подписываем тем же ключом, что и AAB: иначе CI каждый раз создаёт
+            // новый debug-ключ и новая сборка не ставится поверх предыдущей.
+            if (System.getenv("KEYSTORE_FILE")) signingConfig signingConfigs.release
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
