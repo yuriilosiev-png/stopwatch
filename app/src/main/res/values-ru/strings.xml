@@ -23,4 +23,8 @@
     <string name="src_apps">Другие приложения (Диск, Telegram…)</string>
     <string name="ch_rounds">Таймер раундов</string>
     <string name="ch_rounds_desc">Сигналы фаз при выключенном экране</string>
+    <string name="ch_updates">Обновления приложения</string>
+    <string name="ch_updates_desc">В Google Play вышла новая версия приложения</string>
+    <string name="upd_title">Доступна новая версия</string>
+    <string name="upd_text">Новая версия Раундтрека готова. Нажмите, чтобы обновить.</string>
 </resources>

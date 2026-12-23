@@ -23,4 +23,8 @@
     <string name="src_apps">Other apps (Drive, Telegram…)</string>
     <string name="ch_rounds">Round timer</string>
     <string name="ch_rounds_desc">Phase signals while the screen is off</string>
+    <string name="ch_updates">App updates</string>
+    <string name="ch_updates_desc">A new version of the app is available in Google Play</string>
+    <string name="upd_title">Update available</string>
+    <string name="upd_text">A new version of RoundTrack is ready. Tap to update.</string>
 </resources>

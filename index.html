@@ -3194,6 +3194,27 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) adOnShow(); });
   adOnShow();
 
+  /* Новая версия в Google Play (мост 9+, 23.12.2026): нативная часть спрашивает Play
+     и зовёт onAppUpdateAvailable — показываем ту же плашку «Доступно обновление»,
+     а кнопка открывает обновление внутри приложения. */
+  window.onAppUpdateAvailable = function (code) {
+    const banner = document.getElementById('updateBanner');
+    if (!banner) return;
+    banner.classList.remove('hidden');
+    track('app_update_shown', { code: String(code) });
+    document.getElementById('updateBtn').onclick = () => {
+      banner.classList.add('hidden');
+      track('app_update_click', { code: String(code) });
+      try { window.Android.startAppUpdate(); } catch (e) { goStore(); }
+    };
+  };
+  try {
+    if (window.Android && typeof window.Android.bridgeVersion === 'function'
+        && parseInt(window.Android.bridgeVersion(), 10) >= 9) {
+      setTimeout(() => { try { window.Android.checkAppUpdate(); } catch (e) {} }, 1500);
+    }
+  } catch (e) {}
+
   /* Баннер «Доступно обновление».
      Страница обновляется сама (HTML берётся из сети), а оболочка приложения —
      только из магазина. Поэтому по нажатию делаем оба шага: отпускаем новый

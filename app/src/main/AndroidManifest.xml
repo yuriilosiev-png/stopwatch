@@ -123,6 +123,12 @@
                 android:value="countdown_timer_alarm" />
         </service>
 
+        <!-- Раз в сутки: есть ли новая версия в Google Play (единичка на иконке) -->
+        <service
+            android:name=".UpdateJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <receiver
             android:name=".AlarmReceiver"
             android:exported="false" />

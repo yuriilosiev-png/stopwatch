@@ -189,14 +189,32 @@ public class MainActivity extends Activity {
 
         requestNotificationPermission();
         ads.start();
-        handleShared(getIntent());
+        UpdateChecker.schedule(this);
+        if (!handleUpdateIntent(getIntent())) handleShared(getIntent());
+    }
+
+    /** Нажали уведомление «Доступна новая версия» — сразу открываем обновление. */
+    private boolean handleUpdateIntent(Intent intent) {
+        if (intent == null || !UpdateChecker.ACTION_UPDATE.equals(intent.getAction())) return false;
+        intent.setAction(null);
+        UpdateChecker.start(this);
+        return true;
+    }
+
+    /** Есть ли обновление в Play: сообщаем странице — она покажет плашку «Обновить». */
+    private void checkAppUpdate() {
+        UpdateChecker.check(this, (available, code) -> {
+            if (!available || web == null) return;
+            web.post(() -> web.evaluateJavascript(
+                    "window.onAppUpdateAvailable && window.onAppUpdateAvailable(" + code + ");", null));
+        });
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        handleShared(intent);
+        if (!handleUpdateIntent(intent)) handleShared(intent);
     }
 
     /**
@@ -494,6 +512,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (ads != null) ads.onResume();
+        UpdateChecker.resumeIfInProgress(this);
     }
 
     @Override
@@ -538,7 +557,7 @@ public class MainActivity extends Activity {
 
         /** Версия моста: страница может проверить, что умеет установленный APK. */
         @JavascriptInterface
-        public int bridgeVersion() { return 8; }
+        public int bridgeVersion() { return 9; }
 
         /** Событие аналитики: имя и параметры JSON (мост 7+). */
         @JavascriptInterface
@@ -617,6 +636,20 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void setHouseTexts(final String title, final String text, final String btn) {
             activity.runOnUiThread(() -> { if (activity.ads != null) activity.ads.setHouseTexts(title, text, btn); });
+        }
+
+        /* ---------- Обновление из Google Play (мост 9+) ---------- */
+
+        /** Страница загрузилась — проверить, нет ли новой версии в Play. */
+        @JavascriptInterface
+        public void checkAppUpdate() {
+            activity.runOnUiThread(activity::checkAppUpdate);
+        }
+
+        /** Кнопка «Обновить» на плашке: окно обновления Google Play внутри приложения. */
+        @JavascriptInterface
+        public void startAppUpdate() {
+            activity.runOnUiThread(() -> UpdateChecker.start(activity));
         }
 
         @JavascriptInterface
