@@ -3041,11 +3041,20 @@
     if (slot) { try { window.Android.pickSound(slot); } catch (e) {} }
   }
 
+  let adRewardTimer = null;
   adGo.addEventListener('click', () => {
     adGo.disabled = true;
     adGo.textContent = t('ad.loading');
     try { window.Android.showRewarded('custom_sounds'); }
-    catch (e) { window.onAdRewardFailed('custom_sounds'); }
+    catch (e) { window.onAdRewardFailed('custom_sounds'); return; }
+    // ролик не пришёл за 15 секунд (плохая сеть, нет показов) — не держим человека, открываем так
+    clearTimeout(adRewardTimer);
+    adRewardTimer = setTimeout(() => {
+      if (adGo.disabled && !adModal.classList.contains('hidden')) {
+        window.onAdDebug && window.onAdDebug('rewarded timeout 15s');
+        window.onAdRewardFailed('custom_sounds');
+      }
+    }, 15000);
   });
   document.getElementById('adUnlockCancel').addEventListener('click', () => {
     adModal.classList.add('hidden');
@@ -3054,17 +3063,20 @@
 
   window.onAdReward = function (tag) {
     if (tag !== 'custom_sounds') return;
+    clearTimeout(adRewardTimer);
     try { window.Android.customSoundsOpened(); } catch (e) {}
     soundsOpened(true);
   };
   window.onAdRewardClosed = function (tag) {
     if (tag !== 'custom_sounds') return;
+    clearTimeout(adRewardTimer);
     adGo.disabled = false;
     adGo.textContent = t('ad.watch');
     adToast(t('ad.closedEarly'));
   };
   window.onAdRewardFailed = function (tag) {
     if (tag !== 'custom_sounds') return;
+    clearTimeout(adRewardTimer);
     try { window.Android.unlockCustomSounds(); } catch (e) {}
     soundsOpened(false);
   };
