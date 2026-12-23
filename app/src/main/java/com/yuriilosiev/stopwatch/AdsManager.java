@@ -56,7 +56,7 @@ final class AdsManager {
     private static final String PREFS = "ads";
     private static final String K_TEST = "test_mode";
     private static final String K_LAST_INTER = "last_interstitial";
-    private static final String K_SOUNDS = "custom_sounds_unlocked";
+    private static final String K_SOUNDS = "custom_sound_pass";
     private static final long MIN_INTER_GAP_MS = 15L * 60 * 1000;
 
     interface Js { void call(String script); }
@@ -496,17 +496,14 @@ final class AdsManager {
 
     /* ================= Свои звуки ================= */
 
-    /** Открыты ли свои звуки. Кто уже поставил свой звук до рекламы — открыто навсегда. */
-    boolean customSoundsUnlocked() {
-        if (prefs().getBoolean(K_SOUNDS, false)) return true;
-        for (int i = 1; i <= 3; i++) {
-            String name = SoundPlayer.customName(activity, String.valueOf(i));
-            if (name != null && !name.isEmpty()) { unlockCustomSounds(); return true; }
-        }
-        return false;
-    }
+    /** Есть ли разовый пропуск на новый свой звук (за досмотренный ролик или когда ролика нет).
+     *  23.12.2026: каждый новый звук — за ролик; уже выбранные звуки играют без рекламы. */
+    boolean customSoundsUnlocked() { return prefs().getBoolean(K_SOUNDS, false); }
 
     void unlockCustomSounds() { prefs().edit().putBoolean(K_SOUNDS, true).apply(); }
+
+    /** Звук сохранён — пропуск израсходован. */
+    void consumeSoundPass() { prefs().edit().putBoolean(K_SOUNDS, false).apply(); }
 
     private static String q(String s) {
         return "'" + (s == null ? "" : s.replace("\\", "").replace("'", "").replace("\n", " ").replace("\r", " ")) + "'";

@@ -339,6 +339,7 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 if (stored == null) return;
                 SoundPlayer.saveCustom(MainActivity.this, slot, stored, name);
+                if (ads != null) ads.consumeSoundPass();   // следующий новый звук — снова за ролик
                 // Сообщаем интерфейсу, что список звуков изменился.
                 if (web != null) web.post(() -> web.evaluateJavascript(
                         "window.onCustomSoundsChanged && window.onCustomSoundsChanged();", null));
