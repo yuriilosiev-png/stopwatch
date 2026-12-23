@@ -613,6 +613,9 @@ public class MainActivity extends Activity {
         public boolean adTestMode() { return activity.ads != null && activity.ads.isTestMode(); }
 
         @JavascriptInterface
+        public String adDebugLog() { return activity.ads == null ? "no ads manager" : activity.ads.debugLog(); }
+
+        @JavascriptInterface
         public void setAdTestMode(boolean on) { if (activity.ads != null) activity.ads.setTestMode(on); }
 
         /** Окно оценки Google Play внутри приложения (мост 7+). */

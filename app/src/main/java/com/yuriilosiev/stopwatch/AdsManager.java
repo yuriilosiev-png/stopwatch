@@ -95,9 +95,22 @@ final class AdsManager {
     void setTestMode(boolean on) { prefs().edit().putBoolean(K_TEST, on).apply(); }
 
     /** В тестовом режиме пишем ход событий на страницу — видно, где застряло. */
+    private final java.util.ArrayList<String> log = new java.util.ArrayList<>();
+
     private void dbg(String msg) {
         if (!isTestMode()) return;
-        js.call("window.onAdDebug && window.onAdDebug(" + q(msg) + ");");
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        String line = String.format(java.util.Locale.US, "%02d:%02d N %s",
+                c.get(java.util.Calendar.MINUTE), c.get(java.util.Calendar.SECOND), msg);
+        synchronized (log) {
+            log.add(line);
+            while (log.size() > 12) log.remove(0);
+        }
+    }
+
+    /** Журнал нативной части; страница забирает его сама (сообщения до загрузки страницы не теряются). */
+    String debugLog() {
+        synchronized (log) { return android.text.TextUtils.join("\n", log); }
     }
 
     private String id(String real, String test) { return isTestMode() ? test : real; }
@@ -170,7 +183,7 @@ final class AdsManager {
     /* ================= Баннер ================= */
 
     void setBanner(boolean show) {
-        if (show != bannerWanted) dbg("setBanner " + show + " ready=" + ready);
+        dbg("setBanner " + show + " ready=" + ready);
         bannerWanted = show;
         if (!show) { hideBanner(); return; }
         if (ready) showBannerNow();
@@ -183,7 +196,11 @@ final class AdsManager {
                 banner.setAdUnitId(id(BANNER_ID, TEST_BANNER));
                 banner.setAdSize(adaptiveSize());
                 banner.setAdListener(new AdListener() {
-                    @Override public void onAdLoaded() { dbg("banner loaded"); }
+                    @Override public void onAdLoaded() {
+                        bannerBox.post(() -> dbg("banner loaded, box vis=" + bannerBox.getVisibility()
+                                + " h=" + bannerBox.getHeight() + " padB=" + bannerBox.getPaddingBottom()
+                                + " banner h=" + banner.getHeight()));
+                    }
                     @Override public void onAdFailedToLoad(LoadAdError e) {
                         dbg("banner err " + e.getCode() + " " + e.getMessage());
                     }
