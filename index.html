@@ -3100,9 +3100,33 @@
     });
   })();
 
-  adCountLaunch();
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) adCountLaunch(); });
-  adBanner(true);
+  // журнал рекламы в тестовом режиме — полоска сверху, последние 8 событий
+  const adLog = [];
+  window.onAdDebug = function (msg) {
+    if (!adTest()) return;
+    const d = new Date();
+    adLog.push(String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0') + ' ' + msg);
+    while (adLog.length > 8) adLog.shift();
+    let el = document.getElementById('adDebug');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'adDebug';
+      el.style.cssText = 'position:fixed;left:6px;right:6px;top:calc(env(safe-area-inset-top,0px) + 4px);z-index:99;'
+        + 'background:rgba(0,0,0,.82);color:#7CFC9A;font:11px/1.35 monospace;padding:6px 8px;border-radius:8px;'
+        + 'pointer-events:none;white-space:pre-wrap;word-break:break-word';
+      document.body.appendChild(el);
+    }
+    el.textContent = adLog.join('\n');
+  };
+
+  // при каждом возвращении в приложение — засчитать запуск и решить про баннер
+  function adOnShow() {
+    adCountLaunch();
+    if (adTest()) window.onAdDebug('launch #' + adLaunches().n + ', timer ' + (tInterval ? 'running' : 'idle'));
+    adBanner(true);
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) adOnShow(); });
+  adOnShow();
 
   /* Баннер «Доступно обновление».
      Страница обновляется сама (HTML берётся из сети), а оболочка приложения —

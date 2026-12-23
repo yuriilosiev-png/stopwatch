@@ -9,6 +9,7 @@ import android.view.View;
 import android.widget.FrameLayout;
 
 import com.google.android.gms.ads.AdError;
+import com.google.android.gms.ads.AdListener;
 import com.google.android.gms.ads.AdRequest;
 import com.google.android.gms.ads.AdSize;
 import com.google.android.gms.ads.AdView;
@@ -93,6 +94,12 @@ final class AdsManager {
 
     void setTestMode(boolean on) { prefs().edit().putBoolean(K_TEST, on).apply(); }
 
+    /** В тестовом режиме пишем ход событий на страницу — видно, где застряло. */
+    private void dbg(String msg) {
+        if (!isTestMode()) return;
+        js.call("window.onAdDebug && window.onAdDebug(" + q(msg) + ");");
+    }
+
     private String id(String real, String test) { return isTestMode() ? test : real; }
 
     /* ================= Согласие и запуск ================= */
@@ -102,13 +109,25 @@ final class AdsManager {
         try {
             consent = UserMessagingPlatform.getConsentInformation(activity);
             ConsentRequestParameters params = new ConsentRequestParameters.Builder().build();
+            dbg("consent: start, status=" + consent.getConsentStatus());
             consent.requestConsentInfoUpdate(activity, params,
-                    () -> UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity,
-                            formError -> initIfAllowed()),
-                    requestError -> initIfAllowed());
+                    () -> {
+                        dbg("consent: ok, status=" + consent.getConsentStatus()
+                                + " canRequestAds=" + consent.canRequestAds());
+                        UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity,
+                                formError -> {
+                                    if (formError != null) dbg("consent form err " + formError.getErrorCode() + " " + formError.getMessage());
+                                    initIfAllowed();
+                                });
+                    },
+                    requestError -> {
+                        dbg("consent err " + requestError.getErrorCode() + " " + requestError.getMessage());
+                        initIfAllowed();
+                    });
             // Согласие с прошлых запусков уже есть — не ждём сети.
             initIfAllowed();
         } catch (Throwable t) {
+            dbg("consent crash " + t);
             consent = null;
         }
     }
@@ -122,11 +141,13 @@ final class AdsManager {
             try {
                 MobileAds.initialize(activity, status -> activity.runOnUiThread(() -> {
                     ready = true;
+                    dbg("SDK ready, banner wanted=" + bannerWanted + (isTestMode() ? " (test ids)" : ""));
                     if (bannerWanted) showBannerNow();
                     loadInterstitial();
                     loadRewarded();
                 }));
             } catch (Throwable t) {
+                dbg("init crash " + t);
                 started.set(false);
             }
         }).start();
@@ -149,6 +170,7 @@ final class AdsManager {
     /* ================= Баннер ================= */
 
     void setBanner(boolean show) {
+        if (show != bannerWanted) dbg("setBanner " + show + " ready=" + ready);
         bannerWanted = show;
         if (!show) { hideBanner(); return; }
         if (ready) showBannerNow();
@@ -160,12 +182,18 @@ final class AdsManager {
                 banner = new AdView(activity);
                 banner.setAdUnitId(id(BANNER_ID, TEST_BANNER));
                 banner.setAdSize(adaptiveSize());
+                banner.setAdListener(new AdListener() {
+                    @Override public void onAdLoaded() { dbg("banner loaded"); }
+                    @Override public void onAdFailedToLoad(LoadAdError e) {
+                        dbg("banner err " + e.getCode() + " " + e.getMessage());
+                    }
+                });
                 bannerBox.removeAllViews();
                 bannerBox.addView(banner);
                 banner.loadAd(new AdRequest.Builder().build());
             }
             bannerBox.setVisibility(View.VISIBLE);
-        } catch (Throwable ignored) { }
+        } catch (Throwable t) { dbg("banner crash " + t); }
     }
 
     private void hideBanner() {
@@ -191,10 +219,12 @@ final class AdsManager {
             InterstitialAd.load(activity, id(INTERSTITIAL_ID, TEST_INTERSTITIAL),
                     new AdRequest.Builder().build(), new InterstitialAdLoadCallback() {
                         @Override public void onAdLoaded(InterstitialAd ad) {
+                            dbg("interstitial loaded");
                             interLoading = false;
                             inter = ad;
                         }
                         @Override public void onAdFailedToLoad(LoadAdError e) {
+                            dbg("interstitial err " + e.getCode() + " " + e.getMessage());
                             interLoading = false;
                             inter = null;
                         }
@@ -233,6 +263,7 @@ final class AdsManager {
             RewardedAd.load(activity, id(REWARDED_ID, TEST_REWARDED),
                     new AdRequest.Builder().build(), new RewardedAdLoadCallback() {
                         @Override public void onAdLoaded(RewardedAd ad) {
+                            dbg("rewarded loaded");
                             rewardedLoading = false;
                             rewarded = ad;
                             if (pendingRewardTag != null) {
@@ -242,6 +273,7 @@ final class AdsManager {
                             }
                         }
                         @Override public void onAdFailedToLoad(LoadAdError e) {
+                            dbg("rewarded err " + e.getCode() + " " + e.getMessage());
                             rewardedLoading = false;
                             rewarded = null;
                             if (pendingRewardTag != null) {
@@ -319,6 +351,6 @@ final class AdsManager {
     void unlockCustomSounds() { prefs().edit().putBoolean(K_SOUNDS, true).apply(); }
 
     private static String q(String s) {
-        return "'" + (s == null ? "" : s.replace("\\", "").replace("'", "")) + "'";
+        return "'" + (s == null ? "" : s.replace("\\", "").replace("'", "").replace("\n", " ").replace("\r", " ")) + "'";
     }
 }
