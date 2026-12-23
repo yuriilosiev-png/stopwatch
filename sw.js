@@ -1,5 +1,5 @@
 // Версия подставляется автоматически из хеша index.html (GitHub Actions).
-const CACHE = 'stopwatch-071931b4';
+const CACHE = 'stopwatch-ceddd864';
 const ASSETS = [
   './',
   './index.html',
