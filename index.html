@@ -907,6 +907,9 @@
       'ad.privacy': 'Реклама и конфиденциальность',
       'ad.testOn': 'Тестовая реклама включена — перезапустите приложение',
       'ad.testOff': 'Тестовая реклама выключена — перезапустите приложение',
+      'ad.houseTitle': 'Планер — цели и задачи',
+      'ad.houseText': 'Задачи и цели на каждый день',
+      'ad.houseBtn': 'Открыть',
       'un.s': 'секунды', 'un.mi': 'минуты', 'un.h': 'часы',
       'un.d': 'дни', 'un.w': 'недели', 'un.mo': 'месяцы', 'un.y': 'годы',
       'ask.s': 'Сколько секунд?', 'ask.mi': 'Сколько минут?', 'ask.h': 'Сколько часов?',
@@ -983,6 +986,9 @@
       'ad.privacy': 'Ads & privacy',
       'ad.testOn': 'Test ads on — restart the app',
       'ad.testOff': 'Test ads off — restart the app',
+      'ad.houseTitle': 'Planner — goals & tasks',
+      'ad.houseText': 'Daily tasks and goals in one place',
+      'ad.houseBtn': 'Open',
       'un.s': 'seconds', 'un.mi': 'minutes', 'un.h': 'hours',
       'un.d': 'days', 'un.w': 'weeks', 'un.mo': 'months', 'un.y': 'years',
       'ask.s': 'How many seconds?', 'ask.mi': 'How many minutes?', 'ask.h': 'How many hours?',
@@ -1065,6 +1071,9 @@
       'ad.privacy': 'Anuncios y privacidad',
       'ad.testOn': 'Anuncios de prueba activados: reinicia la app',
       'ad.testOff': 'Anuncios de prueba desactivados: reinicia la app',
+      'ad.houseTitle': 'Planner — metas y tareas',
+      'ad.houseText': 'Tareas y metas para cada día',
+      'ad.houseBtn': 'Abrir',
       'btn.done': 'Listo',
       'un.s': 'segundos',
       'un.mi': 'minutos',
@@ -1175,6 +1184,9 @@
       'ad.privacy': 'Anúncios e privacidade',
       'ad.testOn': 'Anúncios de teste ativados — reinicie o app',
       'ad.testOff': 'Anúncios de teste desativados — reinicie o app',
+      'ad.houseTitle': 'Planner — metas e tarefas',
+      'ad.houseText': 'Tarefas e metas para cada dia',
+      'ad.houseBtn': 'Abrir',
       'btn.done': 'Pronto',
       'un.s': 'segundos',
       'un.mi': 'minutos',
@@ -1285,6 +1297,9 @@
       'ad.privacy': 'Werbung & Datenschutz',
       'ad.testOn': 'Testanzeigen an – App neu starten',
       'ad.testOff': 'Testanzeigen aus – App neu starten',
+      'ad.houseTitle': 'Planner — Ziele & Aufgaben',
+      'ad.houseText': 'Aufgaben und Ziele für jeden Tag',
+      'ad.houseBtn': 'Öffnen',
       'btn.done': 'Fertig',
       'un.s': 'Sekunden',
       'un.mi': 'Minuten',
@@ -1395,6 +1410,9 @@
       'ad.privacy': 'რეკლამა და კონფიდენციალურობა',
       'ad.testOn': 'სატესტო რეკლამა ჩართულია — გადატვირთეთ აპი',
       'ad.testOff': 'სატესტო რეკლამა გამორთულია — გადატვირთეთ აპი',
+      'ad.houseTitle': 'Planner — მიზნები და დავალებები',
+      'ad.houseText': 'დავალებები და მიზნები ყოველდღე',
+      'ad.houseBtn': 'გახსნა',
       'btn.done': 'მზადაა',
       'un.s': 'წამი',
       'un.mi': 'წუთი',
@@ -2731,6 +2749,7 @@
 
   /* ============ ПЕРЕКЛЮЧЕНИЕ ЯЗЫКА ============ */
   function applyLang(lang) {
+    setTimeout(() => { if (typeof adHouseTexts === 'function') adHouseTexts(); }, 0);
     LANG = I18N[lang] ? lang : 'en';
     try { localStorage.setItem(LANG_KEY, LANG); } catch (e) {}
 
@@ -3138,9 +3157,34 @@
   };
   if (adTest()) setInterval(adDebugRender, 2000);
 
+  // свой баннер (Планер) на месте рекламы, если она не пришла — тексты на языке интерфейса
+  function adHouseTexts() {
+    if (!adsBridge()) return;
+    try { window.Android.setHouseTexts(t('ad.houseTitle'), t('ad.houseText'), t('ad.houseBtn')); } catch (e) {}
+  }
+  window.onHouseClick = function (app) {
+    track('house_click', { app: String(app || '') });
+    window.onAdDebug && window.onAdDebug('house click ' + app);
+  };
+
+  // аналитика рекламы: сколько показов не загрузилось и почему (блокировщики, нет показов, сеть).
+  // По одному событию на формат за запуск, чтобы не засорять статистику повторами.
+  const adSent = {};
+  window.onAdLoaded = function (format) {
+    const k = 'ok_' + format;
+    if (adSent[k]) return; adSent[k] = 1;
+    track('ad_loaded', { format: String(format) });
+  };
+  window.onAdLoadFailed = function (format, code, msg) {
+    const k = 'fail_' + format;
+    if (adSent[k]) return; adSent[k] = 1;
+    track('ad_load_failed', { format: String(format), code: String(code), reason: String(msg || '').slice(0, 90) });
+  };
+
   // при каждом возвращении в приложение — засчитать запуск и решить про баннер
   function adOnShow() {
     adCountLaunch();
+    adHouseTexts();
     adBanner(true);
     if (adTest()) window.onAdDebug('launch #' + adLaunches().n + ', timer ' + (tInterval ? 'running' : 'idle')
       + ', bridge ' + (adsBridge() ? 'ok' : 'no'));

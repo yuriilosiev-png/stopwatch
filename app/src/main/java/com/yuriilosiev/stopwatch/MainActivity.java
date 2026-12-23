@@ -612,6 +612,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean adTestMode() { return activity.ads != null && activity.ads.isTestMode(); }
 
+        /** Тексты своего баннера (Планер) на языке интерфейса. */
+        @JavascriptInterface
+        public void setHouseTexts(final String title, final String text, final String btn) {
+            activity.runOnUiThread(() -> { if (activity.ads != null) activity.ads.setHouseTexts(title, text, btn); });
+        }
+
         @JavascriptInterface
         public String adDebugLog() { return activity.ads == null ? "no ads manager" : activity.ads.debugLog(); }
 
