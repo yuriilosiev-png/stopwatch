@@ -2145,9 +2145,8 @@
     rNext.textContent = t('t.finished');
     ringFill.style.strokeDashoffset = String(RING_LEN);
     track('workout_complete', { phases: phases.length, cycles: tTotalCycles });
-    const reviewDue = reviewAfterWorkout();
-    // через 2 сек вернуть к настройке; там же — реклама, если окно оценки не просили
-    setTimeout(() => { stopTimer(); if (!reviewDue) adAfterWorkout(); }, 2500);
+    // через 2 сек вернуть к настройке, там же — реклама
+    setTimeout(() => { stopTimer(); adAfterWorkout(); }, 2500);
   }
 
   function startTimer() {
@@ -2854,44 +2853,13 @@
     } catch (e) {}
   }
 
-  /* ============ ОКНО ОЦЕНКИ GOOGLE PLAY ПОСЛЕ ТРЕНИРОВОК ============
-     Новый APK (мост 7+): после 3-й завершённой тренировки просим Play показать
-     своё окно оценки, дальше не чаще раза в 30 дней. Решает, показать ли его,
-     сам Play. Ничего не обещаем и не спрашиваем «нравится ли» — правила Play. */
-  const WK_KEY = 'sw.workouts';
-  const WK_FIRST = 3;
-  const WK_GAP = 30 * 24 * 3600 * 1000;
-
+  /* Мост в оболочку: openStore — страница приложения в Play,
+     requestReview — встроенное окно оценки (APK с мостом 7 и новее). */
   function reviewCanNative() {
     try { return !!(window.Android && typeof window.Android.requestReview === 'function'); }
     catch (e) { return false; }
   }
-  function reviewAfterWorkout() {
-    let w = { done: 0, asked: 0 };
-    try { w = Object.assign(w, JSON.parse(localStorage.getItem(WK_KEY) || 'null') || {}); } catch (e) {}
-    w.done++;
-    const now = Date.now();
-    const due = reviewCanNative() && w.done >= WK_FIRST && (!w.asked || now - w.asked > WK_GAP);
-    if (due) w.asked = now;
-    try { localStorage.setItem(WK_KEY, JSON.stringify(w)); } catch (e) {}
-    if (!due) return false;
-    track('review_prompt', { workouts: w.done });
-    // после возврата к настройке, чтобы окно не легло на табло «Готово»
-    setTimeout(() => { try { window.Android.requestReview(); } catch (e) {} }, 3000);
-    return true;
-  }
 
-  /* ============ ПРОСЬБА ОЦЕНИТЬ В GOOGLE PLAY (старые APK) ============
-     Открытие засчитывается не чаще раза в полчаса, иначе переключение
-     туда-сюда накрутило бы счётчик за минуту. Спрашиваем дважды: на 3-м
-     и на 10-м открытии, после второго раза больше не возвращаемся.
-     Правила Play: не фильтруем по «нравится ли», ничего не обещаем за
-     отзыв — одна нейтральная просьба. Счётчик в отдельном ключе
-     localStorage. В браузере и на старых APK без openStore окна нет. */
-  const RATE_KEY   = 'sw.rate';
-  const RATE_FIRST = 3;
-  const RATE_AGAIN = 10;
-  const RATE_GAP   = 30 * 60 * 1000;
 
   function rateCanOpenStore() {
     try { return !!(window.Android && typeof window.Android.openStore === 'function'); }
@@ -2916,8 +2884,27 @@
     }
     try { window.open(STORE_URL, '_blank', 'noopener'); } catch (e) {}
   }
+  /* ============ ПРОСЬБА ОЦЕНИТЬ ПРИЛОЖЕНИЕ ============
+     Единая схема для всех приложений: спрашиваем на выходах 1, 3, 5 и 15.
+     Выход — это уход приложения в фон: кнопка «назад» его сворачивает,
+     процесс живёт дальше. Показывать баннер в этот момент некому, поэтому
+     выход засчитываем, а баннер показываем сразу после возвращения.
+     Короткие переключения не считаем: нужно хотя бы RATE_MIN_SESSION на
+     экране, иначе «свернул-развернул» накрутит счётчик за минуту.
+     «Оценить» — встроенное окно Google Play, после него больше не
+     спрашиваем. «Позже» расписание не сбивает: вернёмся на следующем
+     пороге. Правила Play: не фильтруем по «нравится ли», ничего не
+     обещаем за отзыв — одна нейтральная просьба. */
+  const RATE_KEY         = 'sw.rate2';
+  const RATE_STEPS       = [1, 3, 5, 15];
+  const RATE_MIN_SESSION = 15 * 1000;
+  const RATE_DELAY       = 1200;
+  const RATE_AD_QUIET    = 60 * 1000;   // после межстраничной рекламы молчим
+
+  let rateBackAt = Date.now();
+
   function rateLoad() {
-    const d = { opens: 0, asks: 0, done: false, last: 0 };
+    const d = { exits: 0, step: 0, done: false, pending: false };
     try { return Object.assign(d, JSON.parse(localStorage.getItem(RATE_KEY) || 'null') || {}); }
     catch (e) { return d; }
   }
@@ -2925,31 +2912,44 @@
     try { localStorage.setItem(RATE_KEY, JSON.stringify(r)); } catch (e) {}
   }
 
-  function rateCountOpen() {
-    if (!rateCanOpenStore()) return;
-    if (reviewCanNative()) return;   // новый APK: окно Play после тренировок, не по открытиям
+  /* Ушли в фон — засчитываем выход и, если подошёл порог, ставим просьбу в очередь. */
+  function rateOnLeave() {
+    if (!window.Android) return;          // в браузере не спрашиваем
+    if (Date.now() - rateBackAt < RATE_MIN_SESSION) return;
     const r = rateLoad();
     if (r.done) return;
-    const now = Date.now();
-    if (r.last && now - r.last < RATE_GAP) return;
-    r.opens++; r.last = now;
+    r.exits++;
+    if (r.step < RATE_STEPS.length && r.exits >= RATE_STEPS[r.step]) r.pending = true;
     rateSave(r);
-    const due = (r.asks === 0 && r.opens >= RATE_FIRST) ||
-                (r.asks === 1 && r.opens >= RATE_AGAIN);
-    if (due) setTimeout(rateAsk, 1500);
+  }
+
+  /* Вернулись в приложение — показываем, если просьба в очереди. */
+  function rateOnReturn() {
+    rateBackAt = Date.now();
+    const r = rateLoad();
+    if (r.done || !r.pending) return;
+    setTimeout(rateAsk, RATE_DELAY);
   }
 
   function rateAsk() {
     if (document.hidden) return;
-    // идёт тренировка или открыто другое окно — не перебиваем,
-    // спросим на следующем открытии: счётчик уже дорос до порога
+    // идёт тренировка, открыто другое окно, висит плашка обновления или
+    // только что крутилась реклама — не перебиваем, просьба остаётся
+    // в очереди и всплывёт в следующий раз
     if (tInterval || swRunning || CD.running) return;
     if (document.querySelector('.modal:not(.hidden)')) return;
+    const upd = document.getElementById('updateBanner');
+    if (upd && !upd.classList.contains('hidden')) return;
+    let lastAd = 0;
+    try { lastAd = parseInt(localStorage.getItem('sw.adInter') || '0', 10) || 0; } catch (e) {}
+    if (Date.now() - lastAd < RATE_AD_QUIET) return;
     const r = rateLoad();
-    if (r.done) return;
-    r.asks++;
-    if (r.asks >= 2) r.done = true;
+    if (r.done || !r.pending) return;
+    r.pending = false;
+    while (r.step < RATE_STEPS.length && RATE_STEPS[r.step] <= r.exits) r.step++;
+    if (r.step >= RATE_STEPS.length) r.done = true;
     rateSave(r);
+    track('rate_prompt', { exits: r.exits });
     document.getElementById('rateModal').classList.remove('hidden');
   }
 
@@ -2957,14 +2957,16 @@
     document.getElementById('rateModal').classList.add('hidden');
   });
   document.getElementById('rateGo').addEventListener('click', () => {
-    const r = rateLoad(); r.done = true; rateSave(r);
+    const r = rateLoad(); r.done = true; r.pending = false; rateSave(r);
     document.getElementById('rateModal').classList.add('hidden');
+    track('rate_go', {});
+    // новый APK — встроенное окно Play, старый — страница приложения в магазине
+    if (reviewCanNative()) { try { window.Android.requestReview(); return; } catch (e) {} }
     goStore();
   });
 
-  rateCountOpen();
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) rateCountOpen();
+    if (document.hidden) rateOnLeave(); else rateOnReturn();
   });
 
 
