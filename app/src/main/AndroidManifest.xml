@@ -28,6 +28,11 @@
 
     <!-- Android 11+: без этого система не показывает чужие приложения в выборе файла -->
     <queries>
+        <!-- Защита AdMob: телефон с нашими тестовыми сборками получает только тестовую рекламу -->
+        <package android:name="com.losev.planner.test" />
+        <package android:name="com.losev.planner.test.debug" />
+        <package android:name="com.losiev.dohodly.debug" />
+        <package android:name="com.losiev.defianalytics.debug" />
         <intent>
             <action android:name="android.intent.action.GET_CONTENT" />
             <data android:mimeType="audio/*" />

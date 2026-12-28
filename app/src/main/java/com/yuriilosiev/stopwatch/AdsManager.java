@@ -88,9 +88,17 @@ final class AdsManager {
         return activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
+    private Boolean ownDevice;
+
+    /** Наш телефон (стоит тестовая сборка или хэш в списке) — всегда только тестовая реклама. */
+    boolean isOwnDevice() {
+        if (ownDevice == null) ownDevice = OwnDevice.is(activity);
+        return ownDevice;
+    }
+
     boolean isTestMode() {
         boolean debuggable = (activity.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
-        return debuggable || prefs().getBoolean(K_TEST, false);
+        return debuggable || isOwnDevice() || prefs().getBoolean(K_TEST, false);
     }
 
     void setTestMode(boolean on) { prefs().edit().putBoolean(K_TEST, on).apply(); }
@@ -110,8 +118,12 @@ final class AdsManager {
     }
 
     /** Журнал нативной части; страница забирает его сама (сообщения до загрузки страницы не теряются). */
+    /** Хэш устройства для списка своих телефонов (OwnDevice.OWN_DEVICES). */
+    String deviceHash() { return OwnDevice.hash(activity); }
+
     String debugLog() {
-        synchronized (log) { return android.text.TextUtils.join("\n", log); }
+        String head = "device " + OwnDevice.hash(activity) + (isOwnDevice() ? " — свой, тестовая реклама" : "") + "\n";
+        synchronized (log) { return head + android.text.TextUtils.join("\n", log); }
     }
 
     private String id(String real, String test) { return isTestMode() ? test : real; }
@@ -151,6 +163,14 @@ final class AdsManager {
             if (consent == null || !consent.canRequestAds()) return;
         } catch (Throwable t) { return; }
         if (!started.compareAndSet(false, true)) return;
+        try {
+            String h = OwnDevice.hash(activity);
+            dbg("device " + h + (isOwnDevice() ? " (own → test ads)" : ""));
+            if (isOwnDevice() && !h.isEmpty()) {
+                MobileAds.setRequestConfiguration(new com.google.android.gms.ads.RequestConfiguration.Builder()
+                        .setTestDeviceIds(java.util.Collections.singletonList(h)).build());
+            }
+        } catch (Throwable ignored) { }
         new Thread(() -> {
             try {
                 MobileAds.initialize(activity, status -> activity.runOnUiThread(() -> {
