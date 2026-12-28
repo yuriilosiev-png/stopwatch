@@ -3129,16 +3129,29 @@
       taps.push(now);
       if (taps.length < 7) return;
       taps = [];
-      let on = false;
-      try { on = !window.Android.adTestMode(); window.Android.setAdTestMode(on); } catch (e) { return; }
-      adToast(t(on ? 'ad.testOn' : 'ad.testOff'));
+      // тестовая реклама уже включена (свой телефон) — 7 нажатий показывают/прячут журнал рекламы
+      if (adTest()) {
+        adDebugShow(!adDebugOn());
+        adToast(adDebugOn() ? 'Ad log: on' : 'Ad log: off');
+        return;
+      }
+      try { window.Android.setAdTestMode(true); } catch (e) { return; }
+      adToast(t('ad.testOn'));
     });
   })();
 
   // журнал рекламы в тестовом режиме — полоска сверху: события страницы (P) и приложения (N)
   const adLog = [];
+  // журнал скрыт по умолчанию, включается 7 нажатиями на логотип (только в тестовом режиме)
+  function adDebugOn() { try { return localStorage.getItem('ad_debug') === '1'; } catch (e) { return false; } }
+  function adDebugShow(on) {
+    try { localStorage.setItem('ad_debug', on ? '1' : '0'); } catch (e) {}
+    const el = document.getElementById('adDebug');
+    if (el) el.style.display = on ? '' : 'none';
+    if (on) adDebugRender();
+  }
   function adDebugRender() {
-    if (!adTest()) return;
+    if (!adTest() || !adDebugOn()) return;
     let el = document.getElementById('adDebug');
     if (!el) {
       el = document.createElement('div');
