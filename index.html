@@ -50,6 +50,29 @@
     body { max-width: 560px; margin: 0 auto; }
   }
 
+  /* Альбомная ориентация и низкие экраны. В колонке фиксированной высоты шапка,
+     кольцо и вкладки съедают её целиком, .setup схлопывается почти в ноль —
+     видно только верх, а прокрутить нечего. Поэтому на низких экранах отпускаем
+     страницу: жёсткая высота снимается, прокручивается сам документ, внутренние
+     области прокрутку больше не перехватывают, а кольцо и цифры уменьшаем. */
+  @media (max-height: 540px) {
+    html, body { overflow: auto; }
+    body { height: auto; min-height: 100dvh; }
+
+    .screen { flex: none; }
+    .center { flex: none; gap: 18px; padding: 16px; }
+    .setup  { flex: none; overflow: visible; padding-bottom: 20px; }
+
+    .hero { height: 132px; }
+    .hero-ring { width: 120px; height: 120px; }
+    .h-cycle { font-size: 16px; }
+    .h-count { font-size: 25px; }
+
+    .time .main { font-size: clamp(44px, 16vh, 96px); }
+    .time .ms   { font-size: clamp(20px, 7vh, 40px); }
+    .big-count  { font-size: clamp(52px, 20vh, 120px); }
+  }
+
   /* ---------- Вкладки ---------- */
   /* ---------- Шапка ---------- */
   .app-head {
