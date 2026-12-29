@@ -2885,26 +2885,35 @@
     try { window.open(STORE_URL, '_blank', 'noopener'); } catch (e) {}
   }
   /* ============ ПРОСЬБА ОЦЕНИТЬ ПРИЛОЖЕНИЕ ============
-     Единая схема для всех приложений: спрашиваем на выходах 1, 3, 5 и 15.
-     Выход — это уход приложения в фон: кнопка «назад» его сворачивает,
-     процесс живёт дальше. Показывать баннер в этот момент некому, поэтому
-     выход засчитываем, а баннер показываем сразу после возвращения.
-     Короткие переключения не считаем: нужно хотя бы RATE_MIN_SESSION на
-     экране, иначе «свернул-развернул» накрутит счётчик за минуту.
-     «Оценить» — встроенное окно Google Play, после него больше не
-     спрашиваем. «Позже» расписание не сбивает: вернёмся на следующем
-     пороге. Правила Play: не фильтруем по «нравится ли», ничего не
-     обещаем за отзыв — одна нейтральная просьба. */
+     Показываем не свою плашку, а родное окно Google Play — то же, что в
+     «Крипто-опционах». Пороги: выходы 1, 3 и дальше каждый десятый.
+
+     Важно понимать разделение ответственности. Мы только решаем, когда
+     ПОПРОСИТЬ Play показать окно. Показать его или промолчать, решает сам
+     Play: тому, кто уже оценил приложение, он окно не покажет, и частоту
+     он ограничивает своей квотой. Ответа «поставил звёзды или закрыл» в
+     API нет вообще, Google его намеренно не отдаёт. Поэтому правило
+     «оценил — больше не появляется» обеспечивает Play, а не наш счётчик.
+
+     Выход — уход приложения в фон (кнопка «назад» сворачивает его). В этот
+     момент окно показывать некому, поэтому выход засчитываем, а просим Play
+     сразу после возвращения. Короткие переключения не считаем.
+
+     На старых APK без requestReview в мосту остаётся прежняя своя плашка. */
   const RATE_KEY         = 'sw.rate2';
-  const RATE_STEPS       = [1, 3, 5, 15];
   const RATE_MIN_SESSION = 15 * 1000;
   const RATE_DELAY       = 1200;
-  const RATE_AD_QUIET    = 60 * 1000;   // после межстраничной рекламы молчим
+  const RATE_AD_QUIET    = 60 * 1000;
 
   let rateBackAt = Date.now();
 
+  /* выходы 1, 3, затем 10, 20, 30... */
+  function rateDue(n) {
+    return n === 1 || n === 3 || (n >= 10 && n % 10 === 0);
+  }
+
   function rateLoad() {
-    const d = { exits: 0, step: 0, done: false, pending: false };
+    const d = { exits: 0, done: false, pending: false };
     try { return Object.assign(d, JSON.parse(localStorage.getItem(RATE_KEY) || 'null') || {}); }
     catch (e) { return d; }
   }
@@ -2912,18 +2921,18 @@
     try { localStorage.setItem(RATE_KEY, JSON.stringify(r)); } catch (e) {}
   }
 
-  /* Ушли в фон — засчитываем выход и, если подошёл порог, ставим просьбу в очередь. */
+  /* Ушли в фон — засчитываем выход. */
   function rateOnLeave() {
-    if (!window.Android) return;          // в браузере не спрашиваем
+    if (!window.Android) return;                 // в браузере не просим
     if (Date.now() - rateBackAt < RATE_MIN_SESSION) return;
     const r = rateLoad();
-    if (r.done) return;
+    if (r.done) return;                          // старая плашка: уже оценил
     r.exits++;
-    if (r.step < RATE_STEPS.length && r.exits >= RATE_STEPS[r.step]) r.pending = true;
+    if (rateDue(r.exits)) r.pending = true;
     rateSave(r);
   }
 
-  /* Вернулись в приложение — показываем, если просьба в очереди. */
+  /* Вернулись — просим Play показать окно. */
   function rateOnReturn() {
     rateBackAt = Date.now();
     const r = rateLoad();
@@ -2933,9 +2942,8 @@
 
   function rateAsk() {
     if (document.hidden) return;
-    // идёт тренировка, открыто другое окно, висит плашка обновления или
-    // только что крутилась реклама — не перебиваем, просьба остаётся
-    // в очереди и всплывёт в следующий раз
+    // идёт тренировка, открыто окно, висит плашка или только что была реклама —
+    // не лезем, просьба остаётся в очереди и всплывёт в следующий раз
     if (tInterval || swRunning || CD.running) return;
     if (document.querySelector('.modal:not(.hidden)')) return;
     const upd = document.getElementById('updateBanner');
@@ -2943,14 +2951,18 @@
     let lastAd = 0;
     try { lastAd = parseInt(localStorage.getItem('sw.adInter') || '0', 10) || 0; } catch (e) {}
     if (Date.now() - lastAd < RATE_AD_QUIET) return;
+
     const r = rateLoad();
     if (r.done || !r.pending) return;
     r.pending = false;
-    while (r.step < RATE_STEPS.length && RATE_STEPS[r.step] <= r.exits) r.step++;
-    if (r.step >= RATE_STEPS.length) r.done = true;
     rateSave(r);
-    track('rate_prompt', { exits: r.exits });
-    document.getElementById('rateModal').classList.remove('hidden');
+    track('rate_prompt', { exits: r.exits, native: reviewCanNative() ? 1 : 0 });
+
+    if (reviewCanNative()) {
+      // дальше всё в руках Play: покажет окно или тихо ничего не сделает
+      try { window.Android.requestReview(); return; } catch (e) {}
+    }
+    document.getElementById('rateModal').classList.remove('hidden');   // старые APK
   }
 
   document.getElementById('rateLater').addEventListener('click', () => {
@@ -2960,8 +2972,6 @@
     const r = rateLoad(); r.done = true; r.pending = false; rateSave(r);
     document.getElementById('rateModal').classList.add('hidden');
     track('rate_go', {});
-    // новый APK — встроенное окно Play, старый — страница приложения в магазине
-    if (reviewCanNative()) { try { window.Android.requestReview(); return; } catch (e) {} }
     goStore();
   });
 
@@ -3209,10 +3219,15 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) adOnShow(); });
   adOnShow();
 
-  /* Новая версия в Google Play (мост 9+, 23.12.2026): нативная часть спрашивает Play
-     и зовёт onAppUpdateAvailable — показываем ту же плашку «Доступно обновление»,
-     а кнопка открывает обновление внутри приложения. */
-  window.onAppUpdateAvailable = function (code) {
+  /* Новая версия в Google Play (мост 9+). Нативная часть спрашивает Play и зовёт
+     onAppUpdateAvailable — сразу открываем родное окно обновления Google Play,
+     своей плашки больше нет. Окно блокирующее (AppUpdateType.IMMEDIATE), поэтому
+     если человек его закрыл, сутки не навязываемся: в это время показываем
+     обычную плашку, чтобы обновиться всё-таки было чем. */
+  const UPD_KEY  = 'sw.updOffer';
+  const UPD_QUIET = 24 * 60 * 60 * 1000;
+
+  function updBanner(code) {
     const banner = document.getElementById('updateBanner');
     if (!banner) return;
     banner.classList.remove('hidden');
@@ -3222,6 +3237,21 @@
       track('app_update_click', { code: String(code) });
       try { window.Android.startAppUpdate(); } catch (e) { goStore(); }
     };
+  }
+
+  window.onAppUpdateAvailable = function (code) {
+    let last = 0;
+    try { last = parseInt(localStorage.getItem(UPD_KEY) || '0', 10) || 0; } catch (e) {}
+
+    // во время тренировки полноэкранное окно не открываем
+    const busy = tInterval || swRunning || CD.running;
+
+    if (!busy && Date.now() - last > UPD_QUIET) {
+      try { localStorage.setItem(UPD_KEY, String(Date.now())); } catch (e) {}
+      track('app_update_native', { code: String(code) });
+      try { window.Android.startAppUpdate(); return; } catch (e) {}
+    }
+    updBanner(code);
   };
   try {
     if (window.Android && typeof window.Android.bridgeVersion === 'function'
