@@ -713,10 +713,51 @@
     border-radius: 14px; padding: 12px 16px; font-size: 14px; max-width: 86%; text-align: center;
   }
 
+  /* ===== Боксёр на фоне экрана «Секундомер» =====
+     Видео лежит позади всей страницы и показывается только на своей вкладке.
+     Серый фон ролика заранее заменён на цвет приложения, поэтому прозрачность
+     в видео не нужна — в Android WebView она ненадёжна. */
+  #bgwrap { display: none; }
+  body.on-sw #bgwrap {
+    display: block; position: fixed; inset: 0; z-index: 0;
+    background: var(--bg); overflow: hidden; pointer-events: none;
+  }
+  #bgvid {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; object-position: center bottom; opacity: .55;
+  }
+  /* притемнение: без него белые цифры и кнопки теряются на торсе */
+  body.on-sw #bgwrap::after {
+    content: ""; position: absolute; inset: 0;
+    background:
+      radial-gradient(ellipse 85% 30% at 50% 62%, rgba(10,10,15,.86), rgba(10,10,15,0) 75%),
+      linear-gradient(180deg, rgba(10,10,15,.50), rgba(10,10,15,.05) 28%, rgba(10,10,15,.62));
+  }
+  body.on-sw .app-head,
+  body.on-sw .segtabs,
+  body.on-sw .screen { position: relative; z-index: 1; }
+  body.on-sw .segtabs { background: rgba(26,28,36,.78); }
+  body.on-sw .time { text-shadow: 0 2px 18px rgba(0,0,0,.85), 0 0 40px rgba(0,0,0,.6); }
+  body.on-sw button.big { box-shadow: 0 6px 22px rgba(0,0,0,.45); }
+  body.on-sw #reset { background: rgba(26,28,36,.88); }
+
+  /* Альбомная и низкие экраны: при cover ролик залезает в крупный план ботинок,
+     а страница там ещё и прокручивается. Проще убрать фон совсем. */
+  @media (max-height: 540px) {
+    body.on-sw #bgwrap { display: none; }
+  }
+
   .hidden { display: none !important; }
 </style>
 </head>
 <body>
+
+  <!-- Фоновый боксёр экрана «Секундомер». preload="none" — ролик не качается,
+       пока вкладку не открыли; дальше его отдаёт кэш сервис-воркера. -->
+  <div id="bgwrap" aria-hidden="true">
+    <video id="bgvid" muted loop playsinline preload="none"
+           disablepictureinpicture disableremoteplayback></video>
+  </div>
 
   <header class="app-head">
     <div class="brand">ROUND<span>TRACK</span></div>
@@ -1783,7 +1824,27 @@
     document.getElementById(id).classList.add('active');
     // табло с перчатками принадлежит экрану раундов
     document.body.classList.toggle('on-rounds', id === 'timer');
+    // боксёр на фоне — только на секундомере
+    document.body.classList.toggle('on-sw', id === 'sw');
+    bgVideo(id === 'sw');
   }
+
+  /* Фоновый ролик. Источник подставляется при первом показе, чтобы не тратить
+     трафик тем, кто секундомер не открывает. На чужих вкладках и в свёрнутом
+     приложении видео стоит — иначе зря греется батарея. */
+  function bgVideo(on) {
+    const v = document.getElementById('bgvid');
+    if (!v) return;
+    if (!on || window.innerHeight <= 540) { try { v.pause(); } catch (e) { } return; }
+    if (!v.getAttribute('src')) v.setAttribute('src', 'boxer_bg.mp4');
+    const p = v.play();
+    if (p && p.catch) p.catch(function () { });
+  }
+  function bgSync() {
+    bgVideo(!document.hidden && document.body.classList.contains('on-sw'));
+  }
+  document.addEventListener('visibilitychange', bgSync);
+  window.addEventListener('resize', bgSync);   // поворот экрана
   function activeTabIndex() {
     for (let i = 0; i < tabEls.length; i++) if (tabEls[i].classList.contains('active')) return i;
     return 0;

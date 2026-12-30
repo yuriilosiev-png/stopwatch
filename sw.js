@@ -13,15 +13,27 @@ const ASSETS = [
   './digits.woff2'
 ];
 
+// Тяжёлые файлы держим в отдельном кэше: имя не зависит от версии index.html,
+// поэтому при каждой правке интерфейса они не перекачиваются заново.
+// Меняем MEDIA вручную, только когда сам файл заменяется.
+const MEDIA = 'stopwatch-media-v1';
+const MEDIA_ASSETS = ['./boxer_bg.mp4'];
+
 self.addEventListener('install', (e) => {
   // НЕ вызываем skipWaiting автоматически — ждём нажатия "Обновить"
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)));
+  e.waitUntil(Promise.all([
+    caches.open(CACHE).then((c) => c.addAll(ASSETS)),
+    // сбой загрузки медиа не должен валить установку воркера
+    caches.open(MEDIA).then((c) => Promise.all(
+      MEDIA_ASSETS.map((u) => c.match(u).then((hit) => hit || c.add(u).catch(() => {})))
+    ))
+  ]));
 });
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== CACHE && k !== MEDIA).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });

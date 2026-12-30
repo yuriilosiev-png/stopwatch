@@ -41,6 +41,7 @@ jobs:
           cp icon-192.png    app/src/main/assets/icon-192.png
           cp plate.webp      app/src/main/assets/plate.webp
           cp digits.woff2    app/src/main/assets/digits.woff2
+          cp boxer_bg.mp4    app/src/main/assets/boxer_bg.mp4
 
       - name: google-services.json из секрета (аналитика Firebase)
         if: env.GOOGLE_SERVICES_JSON != ''
