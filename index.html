@@ -310,6 +310,9 @@
   }
   .time .main { font-size: clamp(56px, 22vw, 120px); }
   .time .ms { font-size: clamp(24px, 9vw, 48px); color: var(--accent); margin-left: 4px; }
+  /* После часа строка становится чч:мм:сс и в прежнем кегле не влезает в экран */
+  .time.wide .main { font-size: clamp(34px, 13.5vw, 76px); }
+  .time.wide .ms   { font-size: clamp(16px, 5.5vw, 32px); }
 
   .controls { display: flex; gap: 20px; width: 100%; max-width: 420px; }
 
@@ -1931,7 +1934,12 @@
     const main = hr > 0 ? `${pad(hr)}:${pad(min)}:${pad(sec)}` : `${pad(min)}:${pad(sec)}`;
     return { main, ms: '.' + pad(ms) };
   }
-  function render(t) { const f = fmt(t); mainEl.textContent = f.main; msEl.textContent = f.ms; }
+  function render(t) {
+    const f = fmt(t);
+    mainEl.textContent = f.main; msEl.textContent = f.ms;
+    // с часами строка длиннее — уменьшаем кегль, иначе цифры режет краем экрана
+    if (mainEl.parentElement) mainEl.parentElement.classList.toggle('wide', f.main.length > 5);
+  }
   // Date.now(), а не performance.now(): при спящем экране монотонный счётчик
   // на части устройств замирает, и после разблокировки время оказывается меньше реального
   function swValue() { return swRunning ? elapsed + (Date.now() - startTime) : elapsed; }
