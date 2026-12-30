@@ -722,10 +722,14 @@
     display: block; position: fixed; inset: 0; z-index: 0;
     background: var(--bg); overflow: hidden; pointer-events: none;
   }
+  /* До первого кадра WebView рисует свою заглушку с треугольником «плей».
+     Держим элемент прозрачным и проявляем его по событию playing. */
   #bgvid {
     position: absolute; inset: 0; width: 100%; height: 100%;
-    object-fit: cover; object-position: center bottom; opacity: .55;
+    object-fit: cover; object-position: center bottom;
+    opacity: 0; transition: opacity .45s ease;
   }
+  #bgvid.ready { opacity: .55; }
   /* притемнение: без него белые цифры и кнопки теряются на торсе */
   body.on-sw #bgwrap::after {
     content: ""; position: absolute; inset: 0;
@@ -756,6 +760,7 @@
        пока вкладку не открыли; дальше его отдаёт кэш сервис-воркера. -->
   <div id="bgwrap" aria-hidden="true">
     <video id="bgvid" muted loop playsinline preload="none"
+           poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
            disablepictureinpicture disableremoteplayback></video>
   </div>
 
@@ -1836,7 +1841,10 @@
     const v = document.getElementById('bgvid');
     if (!v) return;
     if (!on || window.innerHeight <= 540) { try { v.pause(); } catch (e) { } return; }
-    if (!v.getAttribute('src')) v.setAttribute('src', 'boxer_bg.mp4');
+    if (!v.getAttribute('src')) {
+      v.addEventListener('playing', function () { v.classList.add('ready'); }, { once: true });
+      v.setAttribute('src', 'boxer_bg.mp4');
+    }
     const p = v.play();
     if (p && p.catch) p.catch(function () { });
   }
