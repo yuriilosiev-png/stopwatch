@@ -86,6 +86,12 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         try { analytics = FirebaseAnalytics.getInstance(this); } catch (Throwable t) { analytics = null; }
 
+        // Сигналы играют в потоке будильника (SoundPlayer, USAGE_ALARM). По умолчанию
+        // кнопки громкости крутят медиа — человек жмёт «громче», видит ползунок, а
+        // сигнал тише не становится. Привязываем кнопки к тому потоку, в котором
+        // мы на самом деле играем.
+        try { setVolumeControlStream(android.media.AudioManager.STREAM_ALARM); } catch (Throwable t) { }
+
         web = new WebView(this);
         // Страница сверху, место под баннер — снизу. Пока баннер скрыт, страница занимает
         // весь экран, как и раньше.
