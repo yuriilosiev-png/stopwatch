@@ -7,6 +7,7 @@ import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
+import android.media.audiofx.LoudnessEnhancer;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
@@ -25,7 +26,11 @@ public final class SoundPlayer {
     private static final String K_CUSTOM = "custom_uri_";     // + слот
     private static final String K_NAME   = "custom_name_";
 
+    /** Запас громкости поверх файла: в зале шумно, одной громкости будильника мало. */
+    private static final int BOOST_MB = 1200;      // +12 дБ
+
     private static MediaPlayer player;
+    private static LoudnessEnhancer boost;
     private static AudioFocusRequest focusRequest;
     private static final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -99,6 +104,15 @@ public final class SoundPlayer {
 
             float v = Math.max(0f, Math.min(100, volume)) / 100f;
             mp.setVolume(v, v);
+
+            // Цифровое усиление поверх файла. Не на всех прошивках есть, поэтому молча
+            // переживаем отказ: без него просто останется прежняя громкость.
+            try {
+                LoudnessEnhancer le = new LoudnessEnhancer(mp.getAudioSessionId());
+                le.setTargetGain(BOOST_MB);
+                le.setEnabled(true);
+                boost = le;
+            } catch (Throwable ignored) { boost = null; }
             mp.setOnCompletionListener(m -> stop());
             mp.setOnErrorListener((m, what, extra) -> { stop(); return true; });
             mp.prepare();
@@ -158,6 +172,12 @@ public final class SoundPlayer {
     /** Останавливает сигнал и возвращает музыке прежнюю громкость. */
     public static synchronized void stop() {
         handler.removeCallbacksAndMessages(null);
+        LoudnessEnhancer le = boost;
+        boost = null;
+        if (le != null) {
+            try { le.setEnabled(false); } catch (Exception ignored) { }
+            try { le.release(); } catch (Exception ignored) { }
+        }
         MediaPlayer mp = player;
         player = null;
         if (mp != null) {

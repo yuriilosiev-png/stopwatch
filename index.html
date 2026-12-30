@@ -700,9 +700,10 @@
   #cdStop.alarm { background: var(--stop); color: #fff; border: none; }
 
   .lang-btn {
-    align-self: center; background: transparent; border: 1px solid var(--border);
-    color: var(--muted); border-radius: 10px; padding: 7px 10px;
+    align-self: center; background: rgba(10,14,18,.45); border: 1.6px solid #e9eef2;
+    color: #ffffff; border-radius: 999px; padding: 7px 12px;
     font-size: 13px; font-weight: 700; cursor: pointer; margin-left: 4px;
+    text-shadow: 0 1px 3px rgba(0,0,0,.8);
   }
 
   .ad-text { font-size: 15px; line-height: 1.45; color: var(--muted); text-align: center; }
@@ -884,7 +885,7 @@
           <svg class="c-ico" viewBox="0 0 24 24"><path d="M4 16v-3M9 16V9M14 16V6M19 16v-5"/></svg>
           <label data-i18n="t.cueVol">Громкость сигнала</label>
           <span class="vol-box">
-            <input type="range" id="cueVol" min="0" max="100" step="5" value="80">
+            <input type="range" id="cueVol" min="0" max="100" step="5" value="100">
             <span class="vol-val" id="cueVolVal">80</span>
           </span>
         </div>
@@ -1715,7 +1716,7 @@
       const v = parseInt(localStorage.getItem(VOL_KEY), 10);
       if (v >= 0 && v <= 100) return v;
     } catch (e) {}
-    return 80;
+    return 100;        // в зале шумно, по умолчанию на максимум
   })();
 
   let customNames = { '1': '', '2': '', '3': '' };
