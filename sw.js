@@ -9,7 +9,8 @@ const ASSETS = [
   './icon-192-maskable.png',
   './icon-512-maskable.png',
   './favicon.png',
-  './hero-rounds.jpg'
+  './plate.webp',
+  './digits.woff2'
 ];
 
 self.addEventListener('install', (e) => {

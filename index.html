@@ -12,6 +12,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Секундомер">
 <style>
+  /* Цифры отсчёта: Chakra Petch Bold Italic, лицензия SIL OFL, только латиница */
+  @font-face {
+    font-family: "RTDigits"; src: url("digits.woff2") format("woff2");
+    font-weight: 700; font-style: italic; font-display: block;
+  }
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
   :root {
@@ -23,6 +28,8 @@
     --dim: #1a1c24;
     --border: #2a2d38;
     --muted: #6b7280;
+    --tcol: #ffffff;            /* цвет цифр отсчёта, меняется в настройках */
+    --tout: #2fe673;            /* обводка цифр */
   }
 
   html, body {
@@ -63,10 +70,15 @@
     .center { flex: none; gap: 18px; padding: 16px; }
     .setup  { flex: none; overflow: visible; padding-bottom: 20px; }
 
-    .hero { height: 132px; }
-    .hero-ring { width: 120px; height: 120px; }
-    .h-cycle { font-size: 16px; }
-    .h-count { font-size: 25px; }
+    body .hero { height: 150px; min-height: 0; }
+    body .b-val { font-size: min(5.2vw, 30px); }
+    body .b-lab { font-size: min(3vw, 18px); }
+    body .h-count { font-size: min(13vh, 90px); }
+    body .h-count.long { font-size: min(10vh, 70px); }
+    .gear-row { padding: 4px 0 0; }
+    .gear-btn { width: 44px; height: 44px; }
+    body.on-rounds #setupBtns button.go,
+    body.on-rounds #runBtns button { min-height: 64px; font-size: 20px; }
 
     .time .main { font-size: clamp(44px, 16vh, 96px); }
     .time .ms   { font-size: clamp(20px, 7vh, 40px); }
@@ -83,38 +95,90 @@
   .brand span { color: var(--accent); }
 
   /* ---------- Табло раундов ---------- */
+  /* Арена видна только на экране раундов; секундомер и отсчёт остаются прежними. */
+  body.on-rounds { background: #05070a url("plate.webp") center/cover no-repeat; }
+
   .hero {
     position: relative; flex: none;
-    height: 178px;
+    height: 38dvh; min-height: 230px;
     display: none;                       /* видно только на экране раундов */
-    align-items: center; justify-content: center;
-    background: #05060a url("hero-rounds.jpg") center/cover no-repeat;
   }
-  body.on-rounds .hero { display: flex; }
+  body.on-rounds .hero { display: block; }
 
-  .hero-ring { position: absolute; width: 163px; height: 163px; transform: rotate(-90deg); }
-  .ring-track { fill: none; stroke: #16321f; stroke-width: 12; }
-  .ring-fill {
-    fill: none; stroke: var(--accent); stroke-width: 12; stroke-linecap: round;
-    stroke-dasharray: 603; stroke-dashoffset: 0;
-    filter: drop-shadow(0 0 6px rgba(61,220,151,.75));
-    transition: stroke-dashoffset .35s linear;
+  /* табло: подпись на чёрном, под ней капсула со значением */
+  .board { position: absolute; left: 2%; right: 2%; top: 4%; display: flex; justify-content: space-between; }
+  .bcell { width: 46%; text-align: center; }
+  .b-lab {
+    font-family: "RTDigits", sans-serif; font-style: italic; font-weight: 700;
+    font-size: min(4.4vw, 25px); letter-spacing: .1em; color: #fff;
+    text-shadow: 0 2px 5px rgba(0,0,0,.9); margin-bottom: 2px;
   }
-  .hero-in {
-    position: relative; z-index: 1; text-align: center;
-    display: flex; flex-direction: column; align-items: center; gap: 1px;
+  .b-cap {
+    border: 2px solid var(--accent); border-radius: 999px; padding: 2px 0 5px;
+    background: linear-gradient(180deg, rgba(10,16,14,.75), rgba(4,8,7,.85));
+    box-shadow: 0 0 14px rgba(61,220,151,.55), inset 0 0 12px rgba(61,220,151,.18);
   }
-  .h-phase { font-size: 10px; font-weight: 700; letter-spacing: 2px; color: #cfe9db; }
-  .h-cycle { font-size: 19px; font-weight: 800; line-height: 1.05; }
+  .b-val {
+    font-family: "RTDigits", sans-serif; font-style: italic; font-weight: 700;
+    font-size: min(8.2vw, 46px); line-height: 1.05; color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.85);
+  }
+
+  /* крупные цифры: сам элемент рисует обводку, ::after кладёт заливку сверху */
   .h-count {
-    font-family: "SF Mono", "Roboto Mono", "Consolas", monospace;
-    font-size: 31px; font-weight: 700; letter-spacing: .5px; line-height: 1.1;
-    color: var(--accent); text-shadow: 0 0 14px rgba(61,220,151,.5);
+    position: absolute; left: 0; right: 0; top: 58%; transform: translateY(-50%);
+    text-align: center; line-height: .95;
+    font-family: "RTDigits", "Roboto", sans-serif; font-style: italic; font-weight: 700;
+    font-size: min(20.5vw, 115px); color: transparent;
+    -webkit-text-stroke: 3px var(--tout);
+    filter: drop-shadow(0 0 16px rgba(61,220,151,.7));
   }
-  .h-ico { width: 13px; height: 13px; fill: none; stroke: var(--accent); stroke-width: 1.8;
-           stroke-linecap: round; margin-top: 1px; }
-  .h-next { font-size: 9.5px; font-weight: 700; letter-spacing: 1.4px; color: #9fb3a9;
-            line-height: 1.35; white-space: pre-line; }
+  .h-count.long { font-size: min(15.5vw, 88px); }     /* «10:00» и длиннее */
+  .h-count::after {
+    content: attr(data-t); position: absolute; left: 0; right: 0; top: 0;
+    color: var(--tcol); -webkit-text-stroke: 0;
+    text-shadow: 0 0 16px rgba(255,255,255,.4), 0 0 44px rgba(61,220,151,.45);
+  }
+
+  /* шестерёнка со световой линией */
+  .gear-row { display: flex; flex: none; align-items: center; justify-content: center; padding: 10px 0 2px; }
+  .g-line { flex: 1; height: 2px; box-shadow: 0 0 12px rgba(61,220,151,.7);
+            background: linear-gradient(90deg, transparent, rgba(61,220,151,.95)); }
+  .g-line.r { background: linear-gradient(90deg, rgba(61,220,151,.95), transparent); }
+  .gear-btn {
+    flex: none; width: 54px; height: 54px; margin: 0 10px; border-radius: 50%;
+    background: radial-gradient(circle at 50% 40%, #0d1512, #04070a);
+    border: 2.5px solid var(--accent); color: #fff; cursor: pointer;
+    box-shadow: 0 0 22px rgba(61,220,151,.6), inset 0 0 14px rgba(61,220,151,.2);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .gear-btn svg { width: 28px; height: 28px; fill: none; stroke: #fff; stroke-width: 1.8;
+                  stroke-linecap: round; stroke-linejoin: round; }
+  .gear-btn:active { transform: scale(.94); }
+
+  /* большая кнопка запуска на экране раундов */
+  body.on-rounds #setupBtns button.go,
+  body.on-rounds #runBtns button {
+    min-height: 92px; border-radius: 26px; font-size: 26px; font-weight: 700;
+  }
+  body.on-rounds #setupBtns button.go {
+    background: linear-gradient(180deg, #63f2ae 0%, #3ee08f 55%, #28c87c 100%);
+    border: 2.5px solid #d7ffe9;
+    box-shadow: 0 0 34px rgba(61,220,151,.55), inset 0 3px 12px rgba(255,255,255,.5);
+  }
+  body.on-rounds #setupBtns .btn-ico { width: 34px; height: 34px; }
+
+  /* окно настроек раундов */
+  .setup-card { max-width: 420px; max-height: 86dvh; }
+  .setup-card .setup { flex: 1 1 auto; min-height: 0; max-height: 72dvh; overflow-y: auto; padding: 0; }
+
+  /* выбор цвета цифр */
+  .tcol-row { display: flex; gap: 10px; flex-wrap: wrap; padding: 4px 0 10px; }
+  .tcol-row button {
+    width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25);
+    cursor: pointer; padding: 0;
+  }
+  .tcol-row button.on { border-color: var(--accent); box-shadow: 0 0 10px rgba(61,220,151,.8); }
+
 
   /* ---------- Переключатель экранов ---------- */
   .segtabs {
@@ -142,6 +206,22 @@
     height: 2.5px; border-radius: 2px; background: var(--accent);
   }
   .seg:active { transform: scale(.96); }
+
+  /* На арене вкладки крупнее и контрастнее — их жмут в перчатках. */
+  body.on-rounds .segtabs { background: transparent; border: none; padding: 0; gap: 8px; margin: 8px 10px 2px; }
+  body.on-rounds .seg {
+    border-radius: 16px; padding: 14px 2px 12px; color: #fff; font-size: 13px;
+    background: linear-gradient(180deg, rgba(52,60,68,.95), rgba(16,21,25,.95));
+    border: 1px solid rgba(255,255,255,.14); box-shadow: 0 4px 12px rgba(0,0,0,.5);
+  }
+  body.on-rounds .seg svg { width: 26px; height: 26px; }
+  body.on-rounds .seg.active {
+    color: var(--accent);
+    background: linear-gradient(180deg, rgba(16,34,26,.95), rgba(6,14,11,.95));
+    border: 2.5px solid var(--accent);
+    box-shadow: 0 0 20px rgba(61,220,151,.55), inset 0 0 18px rgba(61,220,151,.16);
+  }
+  body.on-rounds .seg.active::after { left: 26%; right: 26%; bottom: 7%; height: 3px; }
 
   /* ---------- Кнопка запуска ---------- */
   .footer-btns button.go {
@@ -633,19 +713,23 @@
     <button class="lang-btn" id="langBtn">RU</button>
   </header>
 
-  <!-- Табло раундов: перчатки + кольцо обратного отсчёта -->
+  <!-- Табло раундов: текущая фаза и следующая в капсулах, между ними крупный отсчёт -->
   <div class="hero" id="hero">
-    <svg class="hero-ring" viewBox="0 0 220 220" aria-hidden="true">
-      <circle class="ring-track" cx="110" cy="110" r="96"/>
-      <circle class="ring-fill"  cx="110" cy="110" r="96" id="ringFill"/>
-    </svg>
-    <div class="hero-in">
-      <div class="h-phase" id="rPhase">РАУНД</div>
-      <div class="h-cycle" id="rInfo">1 / 3</div>
-      <div class="h-count" id="rCount">00:00</div>
-      <svg class="h-ico" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><path d="M12 13V8.6M9.2 2.4h5.6M18.6 5.2l1.6 1.6"/></svg>
-      <div class="h-next" id="rNext"></div>
+    <div class="board">
+      <div class="bcell">
+        <div class="b-lab" id="rPhase">РАУНД</div>
+        <div class="b-cap"><div class="b-val" id="rInfo">1 / 3</div></div>
+      </div>
+      <div class="bcell">
+        <div class="b-lab" id="rNextLab">ОТДЫХ</div>
+        <div class="b-cap"><div class="b-val" id="rNextVal">1:00</div></div>
+      </div>
     </div>
+    <div class="h-count" id="rCount" data-t="3:00"></div>
+    <!-- кольцо больше не показываем, но элемент нужен прежнему коду -->
+    <svg class="hero-ring hidden" viewBox="0 0 220 220" aria-hidden="true">
+      <circle class="ring-fill" cx="110" cy="110" r="96" id="ringFill"/>
+    </svg>
   </div>
 
   <nav class="segtabs">
@@ -757,8 +841,11 @@
   <!-- ===== ТАЙМЕР РАУНДОВ ===== -->
   <div class="screen" id="timer">
 
-    <!-- Настройка -->
-    <div class="setup" id="timerSetup">
+    <!-- Настройка переехала в окно за шестерёнкой -->
+    <div class="modal hidden" id="setupModal">
+     <div class="modal-card setup-card">
+      <div class="modal-title" data-i18n="t.params">Параметры</div>
+      <div class="setup" id="timerSetup">
       <h3 data-i18n="t.phases">Фазы (повторяются по кругу)</h3>
       <div id="phaseList"></div>
       <button class="add-phase" id="addPhase" data-i18n="t.addPhase">+ Добавить фазу</button>
@@ -803,6 +890,9 @@
         </button>
       </div>
 
+      <h3 data-i18n="t.digitColor">Цвет цифр</h3>
+      <div class="tcol-row" id="tcolRow"></div>
+
       <!-- слоты своих звуков -->
       <div class="modal hidden" id="sndModal">
         <div class="modal-card">
@@ -836,6 +926,20 @@
           </div>
         </div>
       </div>
+      </div>
+      <div class="modal-btns">
+        <button type="button" id="setupClose" class="primary" data-i18n="btn.done">Готово</button>
+      </div>
+     </div>
+    </div>
+
+    <!-- Шестерёнка: открывает настройки -->
+    <div class="gear-row">
+      <span class="g-line"></span>
+      <button class="gear-btn" id="openSetup" aria-label="Настройки">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.3"/><path d="M19.4 14.5a1.6 1.6 0 0 0 .32 1.77l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.6 1.6 0 0 0-1.77-.32 1.6 1.6 0 0 0-1 1.47V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 9 19.4a1.6 1.6 0 0 0-1.77.32l-.6.06a2 2 0 1 1-2.83-2.83l.06-.06a1.6 1.6 0 0 0 .32-1.77 1.6 1.6 0 0 0-1.47-1H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.32-1.77l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.6 1.6 0 0 0 9 4.6a1.6 1.6 0 0 0 1-1.47V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.47 1.6 1.6 0 0 0 1.77-.32l.06-.06a2 2 0 1 1 2.83 2.83l-.6.06A1.6 1.6 0 0 0 19.4 9a1.6 1.6 0 0 0 1.47 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>
+      </button>
+      <span class="g-line r"></span>
     </div>
 
     <!-- Запуск -->
@@ -953,6 +1057,7 @@
       't.phases': 'Фазы (повторяются по кругу)',
       't.addPhase': '+ Добавить фазу',
       't.params': 'Параметры',
+      't.digitColor': 'Цвет цифр',
       't.cycles': 'Кол-во циклов (раундов)',
       't.warn': 'Сигнал-предупреждение за 10 сек',
       't.round': 'Раунд', 't.rest': 'Отдых', 't.phaseN': 'Фаза ',
@@ -1032,6 +1137,7 @@
       't.phases': 'Phases (looped)',
       't.addPhase': '+ Add phase',
       't.params': 'Options',
+      't.digitColor': 'Digit colour',
       't.cycles': 'Number of cycles (rounds)',
       't.warn': 'Warning signal 10 sec before end',
       't.round': 'Round', 't.rest': 'Rest', 't.phaseN': 'Phase ',
@@ -1138,6 +1244,7 @@
       't.phases': 'Fases (en bucle)',
       't.addPhase': '+ Añadir fase',
       't.params': 'Opciones',
+      't.digitColor': 'Color de los dígitos',
       't.cycles': 'Número de ciclos (rondas)',
       't.warn': 'Aviso 10 s antes del final',
       't.round': 'Round',
@@ -1251,6 +1358,7 @@
       't.phases': 'Fases (em ciclo)',
       't.addPhase': '+ Adicionar fase',
       't.params': 'Opções',
+      't.digitColor': 'Cor dos dígitos',
       't.cycles': 'Número de ciclos (rounds)',
       't.warn': 'Aviso 10 s antes do fim',
       't.round': 'Round',
@@ -1364,6 +1472,7 @@
       't.phases': 'Phasen (im Kreis)',
       't.addPhase': '+ Phase hinzufügen',
       't.params': 'Optionen',
+      't.digitColor': 'Farbe der Ziffern',
       't.cycles': 'Anzahl der Zyklen (Runden)',
       't.warn': 'Warnsignal 10 Sek. vor Ende',
       't.round': 'Runde',
@@ -1477,6 +1586,7 @@
       't.phases': 'ფაზები (წრეზე მეორდება)',
       't.addPhase': '+ ფაზის დამატება',
       't.params': 'პარამეტრები',
+      't.digitColor': 'ციფრების ფერი',
       't.cycles': 'ციკლების რაოდენობა (რაუნდები)',
       't.warn': 'გამაფრთხილებელი სიგნალი 10 წმ-ით ადრე',
       't.round': 'რაუნდი',
@@ -1824,7 +1934,7 @@
   // фаза: { name, min, sec, sound }
   // key — имя по умолчанию, переводится при смене языка; name заполняется, когда фазу переименовал пользователь
   let phases = [
-    { key: 't.round', name: '', min: 2, sec: 0, sound: 'gong' },
+    { key: 't.round', name: '', min: 3, sec: 0, sound: 'gong' },
     { key: 't.rest',  name: '', min: 1, sec: 0, sound: 'whistle' }
   ];
 
@@ -2052,7 +2162,8 @@
   const rPhase = document.getElementById('rPhase');
   const rCount = document.getElementById('rCount');
   const rInfo  = document.getElementById('rInfo');
-  const rNext  = document.getElementById('rNext');
+  const rNextLab = document.getElementById('rNextLab');
+  const rNextVal = document.getElementById('rNextVal');
   const ringFill = document.getElementById('ringFill');
   const RING_LEN = 2 * Math.PI * 96;     // длина окружности кольца, r = 96
 
@@ -2079,19 +2190,34 @@
     return `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
   }
 
+  /** То же время, но без ведущего нуля у минут — так на табло, как в макете. */
+  function fmtShort(s) {
+    const m = Math.floor(s / 60), sec = s % 60;
+    return `${m}:${String(sec).padStart(2,'0')}`;
+  }
+
   function phaseLen(p) { return p.min * 60 + p.sec; }
 
   /** Табло: название фазы, цикл, остаток, следующая фаза и заполнение кольца. */
+  /** Цифры: обводку рисует сам элемент, заливку — ::after из data-t.
+      Со строкой длиннее четырёх знаков («10:00») шрифт уменьшаем. */
+  function setCount(txt) {
+    rCount.dataset.t = txt;
+    rCount.textContent = txt;
+    rCount.classList.toggle('long', txt.length > 4);
+  }
+
   function showPhase() {
     const p = phases[tCurPhase];
     const total = phaseLen(p);
     rPhase.textContent = phaseName(p).toUpperCase();
     rInfo.textContent  = tCurCycle + ' / ' + tTotalCycles;
-    rCount.textContent = fmtSec(tRemain);
+    setCount(fmtShort(tRemain));
 
     // следующая фаза: по кругу, последняя ведёт к первой
     const nx = phases[(tCurPhase + 1) % phases.length];
-    rNext.textContent = phaseName(nx).toUpperCase() + '\n' + fmtSec(phaseLen(nx));
+    rNextLab.textContent = phaseName(nx).toUpperCase();
+    rNextVal.textContent = fmtShort(phaseLen(nx));
 
     // кольцо показывает, сколько от фазы осталось
     const left = total > 0 ? Math.max(0, Math.min(1, tRemain / total)) : 0;
@@ -2164,8 +2290,9 @@
     clearInterval(tInterval); tInterval = null;
     if (!tNative) playSound('gong');
     rPhase.textContent = t('t.ready').toUpperCase();
-    rCount.textContent = '00:00';
-    rNext.textContent = t('t.finished');
+    setCount('0:00');
+    rNextLab.textContent = t('t.finished').toUpperCase();
+    rNextVal.textContent = '';
     ringFill.style.strokeDashoffset = String(RING_LEN);
     track('workout_complete', { phases: phases.length, cycles: tTotalCycles });
     // через 2 сек вернуть к настройке, там же — реклама
@@ -2987,6 +3114,53 @@
     }
     document.getElementById('rateModal').classList.remove('hidden');   // старые APK
   }
+
+  /* Настройки раундов открываются шестерёнкой под вкладками. */
+  const setupModal = document.getElementById('setupModal');
+  document.getElementById('openSetup').addEventListener('click', () => {
+    setupModal.classList.remove('hidden');
+  });
+  document.getElementById('setupClose').addEventListener('click', () => {
+    setupModal.classList.add('hidden');
+    saveRounds();
+    if (!tInterval) showIdle();      // поменяли время — табло должно это показать
+  });
+
+  /* ---------- Цвет цифр отсчёта ---------- */
+  const TCOL_KEY = 'sw.tcol';
+  const TCOLS = [
+    { c: '#ffffff', o: '#2fe673' },
+    { c: '#2fe673', o: '#eafff4' },
+    { c: '#ff5a5f', o: '#ffffff' },
+    { c: '#ffb454', o: '#ffffff' },
+    { c: '#4aa8ff', o: '#ffffff' },
+    { c: '#f5f04a', o: '#ffffff' }
+  ];
+  function tcolApply(c) {
+    const t = TCOLS.find(x => x.c === c) || TCOLS[0];
+    document.documentElement.style.setProperty('--tcol', t.c);
+    document.documentElement.style.setProperty('--tout', t.o);
+    document.querySelectorAll('#tcolRow button').forEach(b =>
+      b.classList.toggle('on', b.dataset.c === t.c));
+  }
+  function tcolInit() {
+    const row = document.getElementById('tcolRow');
+    if (!row) return;
+    let saved = TCOLS[0].c;
+    try { saved = localStorage.getItem(TCOL_KEY) || saved; } catch (e) {}
+    row.innerHTML = '';
+    TCOLS.forEach(t => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.dataset.c = t.c; b.style.background = t.c;
+      b.addEventListener('click', () => {
+        try { localStorage.setItem(TCOL_KEY, t.c); } catch (e) {}
+        tcolApply(t.c);
+      });
+      row.appendChild(b);
+    });
+    tcolApply(saved);
+  }
+  tcolInit();
 
   document.getElementById('rateLater').addEventListener('click', () => {
     document.getElementById('rateModal').classList.add('hidden');

@@ -39,7 +39,8 @@ jobs:
           cp manifest.json   app/src/main/assets/manifest.json
           cp favicon.png     app/src/main/assets/favicon.png
           cp icon-192.png    app/src/main/assets/icon-192.png
-          cp hero-rounds.jpg app/src/main/assets/hero-rounds.jpg
+          cp plate.webp      app/src/main/assets/plate.webp
+          cp digits.woff2    app/src/main/assets/digits.woff2
 
       - name: google-services.json из секрета (аналитика Firebase)
         if: env.GOOGLE_SERVICES_JSON != ''
